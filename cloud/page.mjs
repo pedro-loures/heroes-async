@@ -31,8 +31,9 @@ ${form}</div>
 <section id="installer"><h3 id="installHeading">Windows player</h3>
 <p id="guidance">Play turns in the Windows app. If it’s missing or an older version doesn’t open, run the latest setup and choose your Heroes III game files. Sign in with the same account on this PC.</p>
 <button id="download">Download Windows setup</button>
-<p class="help"><a href="/web/windows-setup/source" download>Download engine source (ZIP)</a> · Modified VCMI · GNU GPL v2</p>
-<p class="help">Windows 64-bit · Unsigned pilot build · Game files sold separately</p>
+<p class="help"><a href="/web/windows-setup/source" download>Download engine source (ZIP)</a> · Modified VCMI under GPLv3. Library sources are listed in third-party/sources.txt inside the ZIP.</p>
+<p class="help">Windows 64-bit · alphamigos (unsigned) · Game files sold separately</p>
+<p class="help">Keep your internet connection on during setup. It downloads 11 MB from Python.org for Windows support.</p>
 <p class="help">For Horn of the Abyss, everyone needs the same map and VCMI HotA 1.8.005. Use Mods in the Windows app, then choose New game → Horn of the Abyss or Join game.</p>
 <progress id="progress" hidden></progress><div id="downloadState" role="status"></div></section>
 </section></main>
