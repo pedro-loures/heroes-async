@@ -1,3 +1,4 @@
+import {withArchive} from './save-archive.mjs'
 // Hosted accounts. The native client keeps its bearer API. Web sessions use an
 // origin-bound, HttpOnly cookie so the password and token stay out of links.
 import {chat} from './chat.mjs'
@@ -13,6 +14,32 @@ async function limit(db,name,max){
     expires=CASE WHEN expires<=unixepoch() THEN unixepoch()+600 ELSE expires END RETURNING attempts`)
     .bind(hash(name)).first()
   return row.attempts>max
+}
+const integer=(x,min,max)=>Number.isInteger(x)&&x>=min&&x<=max
+function validSettings(section,v){
+  if(!v||typeof v!=='object'||Array.isArray(v))return false
+  if(section==='play')return Object.keys(v).length===8 &&
+    integer(v.music,0,100)&&integer(v.sound,0,100)&&[200,150,100,50,25,0].includes(v.heroMoveTime)&&
+    [1,2,3,6,9,18].includes(v.speedFactor)&&[200,400,800,1200,2400,4800].includes(v.scrollSpeedPixels)&&
+    ['borderScroll','showMovePath','showQueue'].every(k=>typeof v[k]==='boolean')
+  return section==='start' && Object.keys(v).length===3 && integer(v.difficulty,0,4) &&
+    (v.modSet===null || (typeof v.modSet==='string' && /^[a-f0-9]{64}$/.test(v.modSet))) &&
+    Array.isArray(v.choice)&&v.choice.length===3&&v.choice.every((x,i)=>integer(x,-1,i===2?2:2147483647))
+}
+async function preferences(req,db){
+  const token=req.headers.get('Authorization')?.match(/^Bearer ([0-9a-f]{64})$/)?.[1]
+  const user=token && await db.prepare('SELECT player FROM identities JOIN accounts USING(player) WHERE token_hash=? AND expires>unixepoch()').bind(hash(token)).first()
+  if(!user)return failure('Sign in first.',401)
+  if(req.method==='POST'){
+    if(req.headers.get('Origin')!==new URL(req.url).origin)return failure('Request refused.',403)
+    if(!(Number(req.headers.get('Content-Length'))>0 && Number(req.headers.get('Content-Length'))<=1024))return failure('Invalid settings size.',413)
+    const {section,value}=await req.json().catch(()=>null)||{}
+    if(!validSettings(section,value))return failure('Invalid preferences.')
+    await db.prepare('INSERT INTO player_preferences VALUES(?,?,?) ON CONFLICT(player,section) DO UPDATE SET value=excluded.value')
+      .bind(user.player,section,JSON.stringify(value)).run()
+  }else if(req.method!=='GET')return failure('Unknown action.',405)
+  const {results}=await db.prepare('SELECT section,value FROM player_preferences WHERE player=?').bind(user.player).all()
+  return reply(Object.fromEntries(results.map(r=>[r.section,JSON.parse(r.value)])))
 }
 async function authenticate(req,db,path,allowSignup){
   if(req.method!=='POST'||req.headers.get('Origin')!==new URL(req.url).origin)return failure('Request refused.',403)
@@ -94,13 +121,14 @@ async function serveChat(req,db,path){
   if(req.method==='POST' && req.headers.get('Origin')!==new URL(req.url).origin)return failure('Request refused.',403)
   return chat(req,db,user.player,game,new URL(req.url).searchParams)
 }
-export default {async fetch(req,env){
+export default withArchive(async function dispatch(req,env){
   const path=new URL(req.url).pathname
   try{
+    if(path==='/account/preferences')return await preferences(req,env.DB)
     if(chatRoute(path))return await serveChat(req,env.DB,path)
     if(path.startsWith('/web/'))return await browser(req,env,path)
     if(!path.startsWith('/account/'))return hosted.fetch(req,env)
     return await authenticate(req,env.DB,path,['open','local-test'].includes(env.SIGNUP_MODE))
   }
   catch{return failure('Accounts are temporarily unavailable. Try again.',503)}
-}}
+})
