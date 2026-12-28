@@ -1,17 +1,47 @@
 # Heroes Async
 
-Play asynchronous turns with friends through the [Heroes Async lobby](https://heroes-async-stage-a.ploures2.workers.dev/). Each player needs their own compatible Heroes III files. The Windows x64 installer is unsigned. Sign in to the lobby to download the installer and matching engine source.
+*One map. Different schedules.*
 
-## alphamigos with game chat for Windows x64
+**[Download for Windows x64](https://github.com/pedro-loures/heroes-async/releases/download/alphamigos-chat/Heroes-Async-Online-Setup.exe)**  ·  **[Open the Cloudflare lobby](https://heroes-async-stage-a.ploures2.workers.dev/)**  ·  [Alphamigos release notes](https://github.com/pedro-loures/heroes-async/releases/tag/alphamigos-chat)
 
-Choose Chat beside a multiplayer game, or press Tab on the adventure map to write a message and Enter to send. Game members, including friends who join later, can read the saved conversation. Names use the part of each account email before @. The in-game overlay shows recent messages. Open Chat in the lobby for earlier history.
+Play **Heroes of Might and Magic III** with friends on your own schedule. Finish your turn tonight and a friend can pick it up tomorrow, even when your PC is off. Heroes Async sends the save automatically.
 
-Keep your internet connection on during installation. Setup retrieves Windows support files from Python.org. Both players should install the same version. For a first test, use a new private game with two human seats.
+## Start your first game
 
-The Windows hero picker and multiplayer turn client use an in-process game server with LAN discovery and TCP hosting disabled. Apply tools/no-lan-picker.patch and tools/no-lan-roster.patch to their respective variants as described in the engine archive. The [SHA-256 checksums](release/sha256.json) identify the installer, engine source ZIP, Worker bundle, source modules and download parts. [Engine revisions and binaries](release/engine.json) identify the native dependencies.
+You’ll each need a Windows x64 PC, an internet connection and your own compatible Heroes III game files. Everyone should install the same **Alphamigos** beta.
 
-This archive contains the release Worker modules, the Python and JSON application files embedded in the installer, and build tools from the corresponding engine source archive. The configuration example omits the live database ID. The Heroes Async engine changes are licensed under GPL version 2 or, at your option, any later version. The combined modified Windows clients and launchers are distributed under GPL version 3. Each upstream license and exception remains in effect.
+1. **Install the app.** Save `Heroes-Async-Online-Setup.exe` in **Downloads** and run it. Stay online while setup downloads support files from Python.org. Follow the prompts to select your Heroes III files.
+2. **Sign in.** Create an account with your email and password, or use the same account you use in the [web lobby](https://heroes-async-stage-a.ploures2.workers.dev/).
+3. **Invite a friend.** Choose **New game** and start with two human players. Select **Copy code** and send it privately. Your friend chooses **Join game**, enters the code and picks a seat.
+4. **Take your turn.** When you see **Your turn**, choose **Play turn** in the Windows app. Click **End Turn** when you’re done. Wait for the lobby to show it’s the next player’s turn before shutting down.
 
-Heroes-Async-Engine-Source.zip contains the modified engine sources, notices and build instructions. See third-party/sources.txt for the corresponding dependency downloads, third-party/qt/README.txt for static Qt and third-party/README.txt for FFmpeg. Setup retrieves two Windows runtime files directly from the official Python.org 3.12.10 x64 package. Keep your internet connection on for this 11 MB download.
+**Windows warning** · This beta installer is unsigned. If Windows blocks it, stop and share the warning with the person who invited you.
 
-The installer and engine archive are separate downloads. This repository snapshot does not include the original game, deployment credentials, player data, signing material or a complete installer build environment. The checksums identify the distributed files. A clean installer rebuild has not been verified.
+## Between turns
+
+| Task | What to do |
+| --- | --- |
+| Check whose turn it is | Open [My games](https://heroes-async-stage-a.ploures2.workers.dev/) from a browser. Play your turn in the Windows app. |
+| Send a message | Choose **Chat** beside a game, or press <kbd>Tab</kbd> on the adventure map, type and press <kbd>Enter</kbd>. |
+| Retry an interrupted upload | Reconnect on the same PC, reopen the app with the same account and choose **Sync now**. Wait for the turn to pass. |
+
+**Who can see chat?** Everyone in the game, including people who join later, can read saved messages. Your display name is the part of your email address before `@`.
+
+## Source and licenses
+
+[Engine source ZIP](https://github.com/pedro-loures/heroes-async/releases/download/alphamigos-chat/Heroes-Async-Engine-Source.zip) · [SHA-256 checksums](release/sha256.json) · [Engine versions](release/engine.json)
+
+The Heroes Async engine changes are licensed under GPLv2 or later. The combined modified Windows clients and launchers are distributed under GPLv3. Upstream licenses and exceptions still apply.
+
+<details>
+<summary>Build notes and third-party dependencies</summary>
+
+The engine ZIP contains the modified sources, build instructions and notices. Inside the archive, see `third-party/sources.txt` for dependency downloads, `third-party/qt/README.txt` for static Qt and `third-party/README.txt` for FFmpeg.
+
+The Windows hero picker and multiplayer turn client use an in-process server with LAN discovery and TCP hosting disabled. Follow the archive instructions to apply [the picker patch](tools/no-lan-picker.patch) and [the roster patch](tools/no-lan-roster.patch) to their respective builds.
+
+This repository contains the Cloudflare Worker, the Python and JSON files embedded in the installer, and engine build tools. The configuration example omits the live database ID. Setup downloads two runtime files from the official Python.org 3.12.10 x64 package (11 MB).
+
+The original game, deployment credentials, player data, signing material and complete installer build environment are excluded. A clean installer rebuild remains unverified.
+
+</details>
