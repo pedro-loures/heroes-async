@@ -2,20 +2,22 @@
 
 *One map. Different schedules.*
 
-**[Download for Windows x64](https://github.com/pedro-loures/heroes-async/releases/download/alphamigos-chat/Heroes-Async-Online-Setup.exe)**  ·  **[Open the Cloudflare lobby](https://heroes-async-stage-a.ploures2.workers.dev/)**  ·  [Alphamigos release notes](https://github.com/pedro-loures/heroes-async/releases/tag/alphamigos-chat)
+**Heroes Async** is a platform for playing **Heroes of Might and Magic III** with friends on your own schedule. Finish your turn tonight and a friend can pick it up tomorrow, even when your PC is off. Heroes Async sends the save automatically.
 
-Play **Heroes of Might and Magic III** with friends on your own schedule. Finish your turn tonight and a friend can pick it up tomorrow, even when your PC is off. Heroes Async sends the save automatically.
+**Alphamigos** is our Windows alpha release for friends. If you're joining a game, use the build with per-game chat linked below.
+
+**[Download Alphamigos for Windows x64](https://github.com/pedro-loures/heroes-async/releases/download/alphamigos-chat/Heroes-Async-Online-Setup.exe)**  ·  **[Open the Cloudflare lobby](https://heroes-async-stage-a.ploures2.workers.dev/)**  ·  [Alphamigos release notes](https://github.com/pedro-loures/heroes-async/releases/tag/alphamigos-chat)
 
 ## Start your first game
 
-You’ll each need a Windows x64 PC, an internet connection and your own compatible Heroes III game files. Everyone should install the same **Alphamigos** beta.
+You’ll each need a Windows x64 PC, an internet connection and your own compatible Heroes III game files. Everyone in the game should install the same build.
 
 1. **Install the app.** Save `Heroes-Async-Online-Setup.exe` in **Downloads** and run it. Stay online while setup downloads support files from Python.org. Follow the prompts to select your Heroes III files.
 2. **Sign in.** Create an account with your email and password, or use the same account you use in the [web lobby](https://heroes-async-stage-a.ploures2.workers.dev/).
 3. **Invite a friend.** Choose **New game** and start with two human players. Select **Copy code** and send it privately. Your friend chooses **Join game**, enters the code and picks a seat.
 4. **Take your turn.** When you see **Your turn**, choose **Play turn** in the Windows app. Click **End Turn** when you’re done. Wait for the lobby to show it’s the next player’s turn before shutting down.
 
-**Windows warning** · This beta installer is unsigned. If Windows blocks it, stop and share the warning with the person who invited you.
+**Windows warning** · The Alphamigos installer is unsigned. If Windows blocks it, stop and share the warning with the person who invited you.
 
 ## Between turns
 
