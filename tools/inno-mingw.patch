@@ -1,0 +1,14 @@
+diff --git a/src/util/windows.hpp b/src/util/windows.hpp
+index c170d08..597b538 100644
+--- a/src/util/windows.hpp
++++ b/src/util/windows.hpp
+@@ -53,7 +53,9 @@ int console_width();
+ 
+ } // namespace util
+ 
++#ifndef __MINGW32__
+ using util::isatty;
++#endif
+ 
+ #endif // defined(_WIN32)
+ 

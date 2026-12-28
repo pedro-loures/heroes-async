@@ -1,0 +1,80 @@
+[
+  {
+    "name": "Arrogance",
+    "digest": "bbb824733fad2f76420442aee02027b4dc17d7c64ca6c5c46a413974e6bf06a3",
+    "seats": [
+      0,
+      1,
+      5,
+      6
+    ],
+    "masks": [
+      511,
+      511,
+      511,
+      511
+    ],
+    "excluded": [
+      4
+    ]
+  },
+  {
+    "name": "Arrogance Allied",
+    "digest": "16962a9eeadc6f87d3a8848059a7c3b29e2530b66a9ecb090794a0d9894a2332",
+    "seats": [
+      0,
+      1,
+      5,
+      6
+    ],
+    "masks": [
+      511,
+      511,
+      511,
+      511
+    ],
+    "excluded": [
+      4
+    ]
+  },
+  {
+    "name": "Unexpected Inheritance",
+    "digest": "937f6964341027943be50833c1b3f9bdff0c7923d6051b8dc24897bd8ecf524a",
+    "seats": [
+      0,
+      1
+    ],
+    "masks": [
+      34,
+      36
+    ],
+    "excluded": [
+      4
+    ]
+  },
+  {
+    "name": "Free for All",
+    "digest": "685fa195272caf3183e6fcf0b43da5b7fed9f1ca5be904d9bcf7fc056b7d705a",
+    "seats": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "masks": [
+      1,
+      2,
+      4,
+      64,
+      128,
+      16,
+      8,
+      32
+    ],
+    "excluded": []
+  }
+]

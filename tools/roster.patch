@@ -1,0 +1,60 @@
+--- a/server/CVCMIServer.cpp
++++ b/server/CVCMIServer.cpp
+@@ -637,7 +637,9 @@
+ 
+ 			PlayerSettings & pset = si->playerInfos[PlayerColor(i)];
+ 			pset.color = PlayerColor(i);
+-			if(pinfo.canHumanPlay && namesIt != playerNames.cend())
++			const auto * roster = std::getenv("HEROES_HUMANS");
++			const bool selected = !std::getenv("HEROES_SESSION") || !roster || (std::atoi(roster) & (1 << i));
++			if(selected && pinfo.canHumanPlay && namesIt != playerNames.cend())
+ 			{
+ 				setPlayerConnectedId(pset, namesIt++->first);
+ 			}
+--- a/client/CServerHandler.cpp
++++ b/client/CServerHandler.cpp
+@@ -909,9 +909,17 @@
+ 	while(!settings["session"]["headless"].Bool() && !ENGINE->windows().topWindow<CLobbyScreen>())
+ 		std::this_thread::sleep_for(std::chrono::milliseconds(50));
+ 
+-	while(!mi || mapInfo->fileURI != mi->fileURI)
+-	{
+-		setMapInfo(mapInfo);
++	// Network callbacks replace the whole lobby state under interfaceMutex.
++	// Wait for the selected map to be acknowledged without flooding the lobby.
++	for(int attempt = 0; ; ++attempt)
++	{
++		{
++			std::scoped_lock lock(ENGINE->interfaceMutex);
++			if(mi && mapInfo->fileURI == mi->fileURI)
++				break;
++			if(attempt % 20 == 0)
++				setMapInfo(mapInfo);
++		}
+ 		std::this_thread::sleep_for(std::chrono::milliseconds(50));
+ 	}
+ 	// Send the same choices as the lobby's Options tab, only on a new match.
+@@ -933,6 +941,7 @@
+ 				setPlayerOption(LobbyChangePlayerOption::BONUS_ID, bonus, color);
+ 			for(int attempt = 0; ; ++attempt)
+ 			{
++				std::unique_lock lock(ENGINE->interfaceMutex);
+ 				const auto current = si;
+ 				const auto & player = current->playerInfos.at(color);
+ 				if(current->difficulty == difficulty && (bonus < 0 || int(player.bonus) == bonus)
+@@ -941,6 +950,7 @@
+ 					logGlobal->info("ASYNC OPTIONS %d %d %d", seat, player.castle.getNum(), player.hero.getNum());
+ 					break;
+ 				}
++				lock.unlock();
+ 				if(attempt >= 100)
+ 				{
+ 					logGlobal->error("ASYNC REFUSE starting options for seat %d", seat);
+@@ -960,6 +970,7 @@
+ 	{
+ 		try
+ 		{
++			std::scoped_lock lock(ENGINE->interfaceMutex);
+ 			sendStartGame();
+ 			break;
+ 		}

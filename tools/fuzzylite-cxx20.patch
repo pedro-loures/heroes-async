@@ -1,0 +1,14 @@
+diff --git a/fuzzylite/fuzzylite.h b/fuzzylite/fuzzylite.h
+index 6362a79..42e2666 100644
+--- a/fuzzylite/fuzzylite.h
++++ b/fuzzylite/fuzzylite.h
+@@ -75,7 +75,9 @@ fuzzylite is a registered trademark of FuzzyLite Limited.
+     FL_DEBUG_END
+ 
+ #ifdef FL_WINDOWS
++#if __cplusplus < 202002L
+ #include <ciso646>  //alternative operator spellings:
++#endif
+ // #define and &&
+ // #define or ||
+ // #define not !

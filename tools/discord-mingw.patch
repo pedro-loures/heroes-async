@@ -1,0 +1,14 @@
+diff --git a/src/platform/windows.hpp b/src/platform/windows.hpp
+index 9518cca..74bb61a 100644
+--- a/src/platform/windows.hpp
++++ b/src/platform/windows.hpp
+@@ -6,7 +6,9 @@
+ #define NOMCX
+ #define NOSERVICE
+ #define NOIME
++#ifndef NOMINMAX
+ #define NOMINMAX
++#endif
+ #include <cstdint>
+ #include <Windows.h>
+ 

@@ -1,0 +1,21 @@
+{
+  "name": "heroes-async-stage-a",
+  "main": "accounts.mjs",
+  "compatibility_date": "2025-06-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./local/web-setup",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "vars": {"SIGNUP_MODE": "open"},
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "heroes-async-stage-a",
+      "database_id": "REPLACE_WITH_YOUR_D1_ID"
+    }
+  ]
+}

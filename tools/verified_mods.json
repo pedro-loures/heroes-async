@@ -1,0 +1,33 @@
+[
+  {
+    "id": "extreme-ai",
+    "name": "Extreme AI",
+    "version": "1.0.5",
+    "revision": "e3f3ceb5be29aeddb9634c0832f23cb53bdfe408",
+    "bytes": 4652,
+    "sha256": "2bb6ef375f4713310c2e4e0ead645ce8fd8f34d004bf80c65e18555cc7835c76",
+    "files": {
+      "content/config/ai/nk2ai/nk2ai-settings.json": "a79450cbf0bb978fde63b6a1d1ca4419a4e19929c6774dcaa39169ade88924c5",
+      "content/config/ai/nkai/nkai-settings.json": "fee33d29e314c7a15fa5322688dcc0a8a3dc51b401b36ce17e7c4a80cdebfd31",
+      "content/config/difficulty.json": "d0c08ee1c90c55102f665e6a8563927d7be0eae35806e5ce1a3af5a40189c99b",
+      "mod.json": "fc5e9cce5bfec54067c46d1174293452a1d67582b77e14988c93589e5dbe0c0d"
+    },
+    "conflicts": [
+      "boost-ai"
+    ],
+    "hint": "Gives computer players extra resources."
+  },
+  {
+    "id": "tavern-invite",
+    "name": "Invite hero",
+    "version": "1.0.1",
+    "revision": "079f4045241370da1bfb150352c2024e1cd1bf74",
+    "bytes": 927,
+    "sha256": "412d38b35ae1dec205d790779ee5b7c0ba972c5b6f38c868cd9f910c41242024",
+    "files": {
+      "mod.json": "4c51ed29dcf97d6452632879b06ff9e5ea31c0934cbd41c36152d996bf187f7b"
+    },
+    "conflicts": [],
+    "hint": "Lets you invite a hero at the tavern."
+  }
+]

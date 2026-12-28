@@ -1,0 +1,1880 @@
+diff --git a/AI/Nullkiller/Pathfinding/GraphPaths.cpp b/AI/Nullkiller/Pathfinding/GraphPaths.cpp
+index 2d1d186..555a8e4 100644
+--- a/AI/Nullkiller/Pathfinding/GraphPaths.cpp
++++ b/AI/Nullkiller/Pathfinding/GraphPaths.cpp
+@@ -247,7 +247,7 @@ void GraphPaths::addChainInfo(std::vector<AIPath> & paths, int3 tile, const CGHe
+ 
+ 			for(auto graphTile = ++tilesToPass.rbegin(); graphTile != tilesToPass.rend(); graphTile++)
+ 			{
+-				AIPathNodeInfo n;
++				AIPathNodeInfo n{};
+ 				auto & node = getNode(*graphTile);
+ 
+ 				n.coord = graphTile->coord;
+@@ -359,7 +359,7 @@ void GraphPaths::quickAddChainInfoWithBlocker(std::vector<AIPath> & paths, int3
+ 			path.targetObjectDanger = ai->dangerEvaluator->evaluateDanger(tile, path.targetHero, !allowBattle);
+ 			path.targetObjectArmyLoss = ai->pathfinder->getStorage()->evaluateArmyLoss(path.targetHero, path.heroArmy->getArmyStrength(), path.targetObjectDanger);
+ 
+-			AIPathNodeInfo n;
++			AIPathNodeInfo n{};
+ 
+ 			n.targetHero = hero;
+ 			n.parentIndex = -1;
+diff --git a/AI/Nullkiller2/Pathfinding/GraphPaths.cpp b/AI/Nullkiller2/Pathfinding/GraphPaths.cpp
+index caaa999..9509086 100644
+--- a/AI/Nullkiller2/Pathfinding/GraphPaths.cpp
++++ b/AI/Nullkiller2/Pathfinding/GraphPaths.cpp
+@@ -247,7 +247,7 @@ void GraphPaths::addChainInfo(std::vector<AIPath> & paths, int3 tile, const CGHe
+ 
+ 			for(auto graphTile = ++tilesToPass.rbegin(); graphTile != tilesToPass.rend(); graphTile++)
+ 			{
+-				AIPathNodeInfo n;
++				AIPathNodeInfo n{};
+ 				auto & node = getNode(*graphTile);
+ 
+ 				n.coord = graphTile->coord;
+@@ -360,7 +360,7 @@ void GraphPaths::quickAddChainInfoWithBlocker(std::vector<AIPath> & paths, int3
+ 			path.targetObjectDanger = aiNk->dangerEvaluator->evaluateDanger(tile, path.targetHero, !allowBattle);
+ 			path.targetObjectArmyLoss = aiNk->pathfinder->getStorage()->evaluateArmyLoss(path.targetHero, path.heroArmy->getArmyStrength(), path.targetObjectDanger);
+ 
+-			AIPathNodeInfo n;
++			AIPathNodeInfo n{};
+ 
+ 			n.targetHero = hero;
+ 			n.parentIndex = -1;
+diff --git a/client/CPlayerInterface.cpp b/client/CPlayerInterface.cpp
+index 81f2505..80291e6 100644
+--- a/client/CPlayerInterface.cpp
++++ b/client/CPlayerInterface.cpp
+@@ -9,6 +9,9 @@
+  */
+ #include "StdInc.h"
+ #include "CPlayerInterface.h"
++#include <fstream>
++static int haStep=0;
++static bool haWaiting=false;
+ 
+ #include <vcmi/Artifact.h>
+ 
+@@ -127,6 +130,8 @@
+ #define BATTLE_EVENT_POSSIBLE_RETURN	if (GAME->interface() != this) return; if (isAutoFightOn && !battleInt) return
+ 
+ std::shared_ptr<BattleInterface> CPlayerInterface::battleInt;
++std::function<void()> haAfterBattle;
++bool asyncHumanBattle = false;
+ 
+ CPlayerInterface::CPlayerInterface(PlayerColor Player):
+ 	localState(std::make_unique<PlayerLocalState>(*this)),
+@@ -315,11 +320,87 @@ void CPlayerInterface::yourTurn(QueryID queryID)
+ 			humanPlayersCount++;
+ 
+ 	bool hotseatWait = humanPlayersCount > 1;
++	if(const auto * seat = std::getenv("HEROES_SEAT"))
++	{
++		static bool started = false;
++		const auto * count = std::getenv("HEROES_COUNT");
++		if(!count || humanPlayersCount != std::atoi(count) || queryID.hasValue())
++		{
++			logGlobal->error("ASYNC REFUSE roster or timer mismatch");
++			return;
++		}
++		if(started && std::getenv("HA_MATRIX_LONG") && cb->getDate() <= 100)
++		{
++			GAME->setInterfaceInstance(this);
++			makingTurn = true;
++			cb->endTurn();
++			return;
++		}
++		if(started && humanPlayersCount == 1 && std::getenv("HEROES_SOLO"))
++		{
++			// The next human boundary is another day in the same window.
++			// Never reuse a file that the desktop may still be uploading.
++			cb->save("Saves/Solo" + std::to_string(cb->getDate()), false);
++		}
++		else if(started)
++		{
++			makingTurn = false;
++			logGlobal->info("ASYNC HANDOFF %d %d", playerID.getNum(), cb->getDate());
++			cb->save("Saves/Outgoing",false);
++			return;
++		}
++		if(std::atoi(seat) != playerID.getNum())
++		{
++			logGlobal->error("ASYNC REFUSE expected %s got %d",seat,playerID.getNum());
++			return;
++		}
++		started=true;
++		hotseatWait=false;
++		logGlobal->info("ASYNC READY %d %d",playerID.getNum(),cb->getDate());
++	}
++	if(std::getenv("HA_MAP"))
++	{
++		GAME->setInterfaceInstance(this);
++		makingTurn = true;
++		logGlobal->info("HA TURN %d humans=%d day=%d ai=%s spells=%d", playerID.getNum(), humanPlayersCount, cb->getDate(), settings["ai"]["combatAlliedAI"].String(), int(settings["battle"]["enableAutocombatSpells"].Bool()));
++		if(std::getenv("HA_MATRIX_PASS") && !queryID.hasValue())
++		{
++			if(const auto * until = std::getenv("HA_SOLO_UNTIL"))
++				if(cb->getDate() >= std::atoi(until))
++					return;
++			cb->endTurn();
++			return;
++		}
++		if(humanPlayersCount != 3 || queryID.hasValue())
++			return;
++		if(std::getenv("HA_ROUTE"))
++		{
++			static int turnNumber=0;
++			if(++turnNumber>1 && std::getenv("HA_HANDOFF"))
++				cb->save("Saves/Phase0",false);
++			else if(std::getenv("HA_FINISH"))
++				cb->endTurn();
++			else
++				haWaiting=true;
++			return;
++		}
++		static int turns = 0;
++		if(std::getenv("HA_DUEL") && playerID == PlayerColor(0))
++			haAfterBattle = [this]{ logGlobal->info("HA End Turn after battle seat=%d", playerID.getNum()); cb->endTurn(); };
++		if(++turns == 1 && std::getenv("HA_PASS"))
++		{
++			cb->endTurn();
++			return;
++		}
++		if(turns == 2 || std::getenv("HA_INITIAL"))
++			cb->save("Saves/Phase0", false);
++		return;
++	}
+ 
+ 		GAME->setInterfaceInstance(this);
+ 
+ 		NotificationHandler::notify("Your turn");
+-		if(settings["general"]["startTurnAutosave"].Bool())
++		if(!std::getenv("HEROES_SESSION") && settings["general"]["startTurnAutosave"].Bool())
+ 		{
+ 			performAutosave();
+ 		}
+@@ -398,6 +479,7 @@ void CPlayerInterface::acceptTurn(QueryID queryID, bool hotseatWait)
+ 
+ void CPlayerInterface::heroMoved(const TryMoveHero & details, bool verbose)
+ {
++	if(std::getenv("HA_ROUTE")) { return; }
+ 	EVENT_HANDLER_CALLED_BY_CLIENT;
+ 	waitWhileDialog();
+ 	if(GAME->interface() != this)
+@@ -526,6 +608,7 @@ void CPlayerInterface::receivedResource()
+ 
+ void CPlayerInterface::heroGotLevel(const CGHeroInstance *hero, PrimarySkill pskill, std::vector<SecondarySkill>& skills, QueryID queryID)
+ {
++	if(std::getenv("HA_ROUTE")) { if(queryID.hasValue()) cb->selectionMade(0,queryID); return; }
+ 	EVENT_HANDLER_CALLED_BY_CLIENT;
+ 	waitWhileDialog();
+ 	ENGINE->sound().playSound(soundBase::heroNewLevel);
+@@ -680,7 +763,20 @@ void CPlayerInterface::battleStart(const BattleID & battleID, const CCreatureSet
+ 
+ 	bool useQuickCombat = settings["adventure"]["quickCombat"].Bool() || GAME->map().getMap()->battleOnly;
+ 	bool forceQuickCombat = settings["adventure"]["forceQuickCombat"].Bool();
++	if(asyncHumanBattle)
++		forceQuickCombat = true;
++	if(std::getenv("HA_DUEL") && hero1 && hero2 && cb->getStartInfo()->playerInfos.at(hero1->getOwner()).isControlledByHuman() && cb->getStartInfo()->playerInfos.at(hero2->getOwner()).isControlledByHuman())
++	{
++		logGlobal->info("HA delegate seat=%d replay=%d", playerID.getNum(), int(replayAllowed));
++		forceQuickCombat = true;
++	}
+ 
++	if(std::getenv("HA_ROUTE"))
++	{
++		useQuickCombat=true;
++		forceQuickCombat=!replayAllowed;
++		logGlobal->info("HA combat seat=%d attacker=%d defender=%d tile=%s replay=%d",playerID.getNum(),hero1?hero1->getOwner().getNum():-1,hero2?hero2->getOwner().getNum():-1,tile.toString(),int(replayAllowed));
++	}
+ 	if ((replayAllowed && useQuickCombat) || forceQuickCombat)
+ 	{
+ 		prepareAutoFightingAI(battleID, army1, army2, tile, hero1, hero2, side);
+@@ -817,6 +913,7 @@ void CPlayerInterface::activeStack(const BattleID & battleID, const CStack * sta
+ 			//FIXME: we want client rendering to proceed while AI is making actions
+ 			// so unlock mutex while AI is busy since this might take quite a while, especially if hero has many spells
+ 			auto unlockInterface = vstd::makeUnlockGuard(ENGINE->interfaceMutex);
++			if(asyncHumanBattle || std::getenv("HA_DUEL") || std::getenv("HA_ROUTE")) logGlobal->info("HA AI action seat=%d", playerID.getNum());
+ 			autofightingAI->activeStack(battleID, stack);
+ 			return;
+ 		}
+@@ -844,6 +941,22 @@ void CPlayerInterface::battleEnd(const BattleID & battleID, const BattleResult *
+ 		if(!battleInt)
+ 		{
+ 			bool allowManualReplay = queryID != QueryID::NONE && !isAutoFightEndBattle;
++			if(asyncHumanBattle)
++			{
++				logGlobal->info("ASYNC RESOLVED %d %d",playerID.getNum(),int(br->winner));
++				return;
++			}
++			if(std::getenv("HA_ROUTE"))
++			{
++				logGlobal->info("HA combat result seat=%d winner=%d replayOption=%d",playerID.getNum(),int(br->winner),int(allowManualReplay));
++				if(allowManualReplay) cb->selectionMade(0, queryID);
++				return;
++			}
++			if(std::getenv("HA_DUEL") && !allowManualReplay && !isAutoFightEndBattle)
++			{
++				logGlobal->info("HA resolved seat=%d winnerSide=%d", playerID.getNum(), int(br->winner));
++				return;
++			}
+ 
+ 			auto wnd = std::make_shared<BattleResultWindow>(*br, *this, allowManualReplay);
+ 
+@@ -997,6 +1110,7 @@ void CPlayerInterface::yourTacticPhase(const BattleID & battleID, int distance)
+ 
+ void CPlayerInterface::showInfoDialog(EInfoWindowMode type, const std::string &text, const std::vector<Component> & components, int soundID)
+ {
++	if(std::getenv("HA_ROUTE")) { return; }
+ 	EVENT_HANDLER_CALLED_BY_CLIENT;
+ 
+ 	bool autoTryHover = settings["gameTweaks"]["infoBarPick"].Bool() && type == EInfoWindowMode::AUTO;
+@@ -1034,6 +1148,7 @@ void CPlayerInterface::showInfoDialog(EInfoWindowMode type, const std::string &t
+ 
+ void CPlayerInterface::showInfoDialog(const std::string & text, std::shared_ptr<CComponent> component)
+ {
++	if(std::getenv("HA_ROUTE")) { return; }
+ 	std::vector<std::shared_ptr<CComponent>> intComps;
+ 	intComps.push_back(component);
+ 
+@@ -1042,6 +1157,7 @@ void CPlayerInterface::showInfoDialog(const std::string & text, std::shared_ptr<
+ 
+ void CPlayerInterface::showInfoDialog(const std::string &text, const std::vector<std::shared_ptr<CComponent>> & components, int soundID)
+ {
++	if(std::getenv("HA_ROUTE")) { return; }
+ 	LOG_TRACE_PARAMS(logGlobal, "player=%s, text=%s, is GAME->interface()=%d", playerID % text % (this==GAME->interface()));
+ 	waitWhileDialog();
+ 
+@@ -1084,6 +1200,7 @@ void CPlayerInterface::showYesNoDialog(const std::string &text, CFunctionList<vo
+ 
+ void CPlayerInterface::showBlockingDialog(const std::string &text, const std::vector<Component> &components, QueryID askID, const int soundID, bool selection, bool cancel, bool safeToAutoaccept)
+ {
++	if(std::getenv("HA_ROUTE")) { logGlobal->info("HA accept %s",text); cb->selectionMade(1,askID);return; }
+ 	EVENT_HANDLER_CALLED_BY_CLIENT;
+ 	waitWhileDialog();
+ 
+@@ -1128,6 +1245,7 @@ void CPlayerInterface::showBlockingDialog(const std::string &text, const std::ve
+ 
+ void CPlayerInterface::showTeleportDialog(const CGHeroInstance * hero, TeleportChannelID channel, TTeleportExitsList exits, bool impassable, QueryID askID)
+ {
++	if(std::getenv("HA_ROUTE")) { cb->selectionMade(0,askID); return; }
+ 	EVENT_HANDLER_CALLED_BY_CLIENT;
+ 	movementController->showTeleportDialog(hero, channel, exits, impassable, askID);
+ }
+@@ -1277,6 +1395,7 @@ void CPlayerInterface::moveHero( const CGHeroInstance *h, const CGPath& path )
+ 
+ void CPlayerInterface::showGarrisonDialog(const CArmedInstance * up, const CGHeroInstance * down, bool removableUnits, QueryID queryID, const MetaString & customTitle)
+ {
++	if(std::getenv("HA_ROUTE")) { cb->selectionMade(0,queryID);return; }
+ 	EVENT_HANDLER_CALLED_BY_CLIENT;
+ 	auto onEnd = [this, queryID](){ cb->selectionMade(0, queryID); };
+ 
+@@ -1295,6 +1414,7 @@ void CPlayerInterface::showGarrisonDialog(const CArmedInstance * up, const CGHer
+ 
+ void CPlayerInterface::requestRealized( PackageApplied *pa )
+ {
++	if(std::getenv("HA_ROUTE")) { if(!pa->result) logGlobal->info("HA rejected %d",int(pa->packType)); return; }
+ 	if(pa->packType == CTypeList::getInstance().getTypeID<MoveHero>(nullptr))
+ 		movementController->onMoveHeroApplied();
+ 
+@@ -1412,6 +1532,15 @@ void CPlayerInterface::waitWhileDialog()
+ 
+ void CPlayerInterface::showShipyardDialog(const IShipyard *obj)
+ {
++	if(std::getenv("HA_ROUTE"))
++	{
++		if(obj->shipyardStatus()==IBoatGenerator::GOOD)
++		{
++			logGlobal->info("HA order boat seat=%d",playerID.getNum());
++			cb->buildBoat(obj);
++		}
++		return;
++	}
+ 	EVENT_HANDLER_CALLED_BY_CLIENT;
+ 	auto state = obj->shipyardStatus();
+ 	TResources cost;
+@@ -1492,6 +1621,7 @@ void CPlayerInterface::objectRemovedAfter()
+ 
+ void CPlayerInterface::playerBlocked(int reason, bool start)
+ {
++	if(std::getenv("HA_ROUTE")) { return; }
+ 	if(reason == PlayerBlocked::EReason::UPCOMING_BATTLE)
+ 	{
+ 		if(GAME->server().howManyPlayerInterfaces() > 1 && GAME->interface() != this && GAME->interface()->makingTurn == false && !GAME->map().getMap()->battleOnly)
+@@ -1513,6 +1643,66 @@ void CPlayerInterface::playerBlocked(int reason, bool start)
+ 
+ void CPlayerInterface::update()
+ {
++	if(haWaiting && makingTurn && !isAutoFightOn && std::getenv("HA_ROUTE"))
++	{
++		static int tick = 0;
++		if(++tick%5) return;
++		std::ifstream in(std::getenv("HA_ROUTE"));
++		int seq,seat,x,y;
++		if(!(in>>seq>>seat>>x>>y) || seq<=haStep || seat!=playerID.getNum()) return;
++		haStep=seq;
++		if(x==-1)
++		{
++			haWaiting=false;
++			logGlobal->info("HA pass %d",seat);
++			cb->endTurn();
++			return;
++		}
++		if(x==-3)
++		{
++			haWaiting=false;
++			cb->save("Saves/Phase0",false);
++			return;
++		}
++		auto heroes=cb->getHeroesInfo();
++		if(heroes.empty()) {logGlobal->info("HA no hero");return;}
++		auto h=heroes.front();
++		invalidatePaths();
++		auto paths=getPathsInfo(h);
++		auto pos=h->visitablePos();
++		logGlobal->info("HA position %d %s mp=%d", seat,pos.toString(),h->movementPointsRemaining());
++		if(x==-2)
++		{
++			for(int j=0;j<paths->sizes.y;++j)
++			{
++				std::string row;
++				for(int i=0;i<paths->sizes.x;++i)
++				{
++					int3 c(i,j,pos.z);
++					auto n=paths->getPathInfo(c);
++					if(cb->getTile(c,false))
++						for(auto o : cb->getVisitableObjs(c,false))
++							logGlobal->info("HA obj %s %d %s", c.toString(),int(n->turns),o->getHoverText(playerID));
++					row+=c==pos?'@':(!n->reachable()?' ':n->turns>0?'+':char('0'+int(n->action)));
++				}
++				if(row.find_first_not_of(' ')!=std::string::npos) logGlobal->info("HA row %02d |%s|",j,row);
++			}
++			return;
++		}
++		CGPath route;
++		if(x<0||y<0||x>=paths->sizes.x||y>=paths->sizes.y||!paths->getPath(route,int3(x,y,pos.z))) { logGlobal->info("HA no route"); return; }
++		std::vector<int3> steps;
++		for(auto it=route.nodes.rbegin()+1; it!=route.nodes.rend();++it)
++		{
++			if(it->turns || it->isTeleportAction()) break;
++			logGlobal->info("HA step %s action=%d",it->coord.toString(),int(it->action));
++			steps.push_back(h->convertFromVisitablePos(it->coord));
++			if(it->action!=EPathNodeAction::NORMAL) break;
++		}
++		if(!steps.empty()) cb->moveHero(h,steps,false);
++		else logGlobal->info("HA no movement");
++		return;
++	}
+ 	//if there are any waiting dialogs, show them
+ 	if (makingTurn && !dialogs.empty() && !showingDialog->isBusy())
+ 	{
+diff --git a/client/CServerHandler.cpp b/client/CServerHandler.cpp
+index 3a6928a..3b6dc49 100644
+--- a/client/CServerHandler.cpp
++++ b/client/CServerHandler.cpp
+@@ -188,7 +188,7 @@ void CServerHandler::startLocalServerAndConnect(bool connectToLobby)
+ 	// mobile apps can't spawn separate processes - only thread mode is available
+ 	serverRunner.reset(new ServerThreadRunner());
+ #else
+-	if (settings["server"]["useProcess"].Bool())
++	if (settings["server"]["useProcess"].Bool() && !std::getenv("HEROES_DESKTOP_PICKER"))
+ 		serverRunner.reset(new ServerProcessRunner());
+ 	else
+ 		serverRunner.reset(new ServerThreadRunner());
+@@ -200,7 +200,8 @@ void CServerHandler::startLocalServerAndConnect(bool connectToLobby)
+ 	si->difficulty = lastDifficulty.Integer();
+ 
+ 	logNetwork->trace("\tStarting local server");
+-	serverRunner->start(loadMode == ELoadMode::MULTI, connectToLobby, si);
++	// The desktop map picker uses the in-process hotseat connection only.
++	serverRunner->start(loadMode == ELoadMode::MULTI && !std::getenv("HEROES_DESKTOP_PICKER"), connectToLobby, si);
+ 	logNetwork->trace("\tConnecting to local server");
+ 	connectToServer(getLocalHostname(), getLocalPort());
+ 	logNetwork->trace("\tWaiting for connection");
+@@ -885,6 +886,20 @@ void CServerHandler::debugStartTest(std::string filename, bool save)
+ 		resetStateForLobby(EStartMode::NEW_GAME, ESelectionScreen::newGame, EServerMode::LOCAL, {});
+ 		mapInfo->mapInit(filename);
+ 	}
++	if(std::getenv("HEROES_SESSION"))
++	{
++		localPlayerNames.clear();
++		for(int i=0; i<std::clamp(std::atoi(std::getenv("HEROES_COUNT") ? std::getenv("HEROES_COUNT") : "3"),1,8); ++i)
++			localPlayerNames.push_back("Player " + std::to_string(i+1));
++		hotseatMode = true;
++		loadMode = ELoadMode::MULTI;
++	}
++	else if(std::getenv("HA_MAP"))
++	{
++		localPlayerNames = {"RedSeat", "BlueSeat", "TanSeat"};
++		hotseatMode = true;
++		loadMode = ELoadMode::MULTI;
++	}
+ 	if(settings["session"]["donotstartserver"].Bool())
+ 		connectToServer(getLocalHostname(), getLocalPort());
+ 	else
+@@ -895,20 +910,68 @@ void CServerHandler::debugStartTest(std::string filename, bool save)
+ 	while(!settings["session"]["headless"].Bool() && !ENGINE->windows().topWindow<CLobbyScreen>())
+ 		std::this_thread::sleep_for(std::chrono::milliseconds(50));
+ 
+-	while(!mi || mapInfo->fileURI != mi->fileURI)
++	// Network callbacks replace the whole lobby state under interfaceMutex.
++	// Wait for the selected map to be acknowledged without flooding the lobby.
++	for(int attempt = 0; ; ++attempt)
+ 	{
+-		setMapInfo(mapInfo);
++		{
++			std::scoped_lock lock(ENGINE->interfaceMutex);
++			if(mi && mapInfo->fileURI == mi->fileURI)
++				break;
++			if(attempt % 20 == 0)
++				setMapInfo(mapInfo);
++		}
+ 		std::this_thread::sleep_for(std::chrono::milliseconds(50));
+ 	}
++	// Send the same choices as the lobby's Options tab, only on a new match.
++	if(!save && std::getenv("HEROES_SESSION") && std::getenv("HEROES_OPTIONS"))
++	{
++		std::istringstream choices(std::getenv("HEROES_OPTIONS"));
++		int seat, faction, hero, bonus, difficulty;
++		if(!(choices >> difficulty))
++			return;
++		setDifficulty(difficulty);
++		while(choices >> seat >> faction >> hero >> bonus)
++		{
++			const PlayerColor color(seat);
++			if(faction >= 0)
++				setPlayerOption(LobbyChangePlayerOption::TOWN_ID, faction, color);
++			if(hero >= 0)
++				setPlayerOption(LobbyChangePlayerOption::HERO_ID, hero, color);
++			if(bonus >= 0)
++				setPlayerOption(LobbyChangePlayerOption::BONUS_ID, bonus, color);
++			for(int attempt = 0; ; ++attempt)
++			{
++				std::unique_lock lock(ENGINE->interfaceMutex);
++				const auto current = si;
++				const auto & player = current->playerInfos.at(color);
++				if(current->difficulty == difficulty && (bonus < 0 || int(player.bonus) == bonus)
++					&& (faction < 0 || player.castle.getNum() == faction) && (hero < 0 || player.hero.getNum() == hero))
++				{
++					logGlobal->info("ASYNC OPTIONS %d %d %d", seat, player.castle.getNum(), player.hero.getNum());
++					break;
++				}
++				lock.unlock();
++				if(attempt >= 100)
++				{
++					logGlobal->error("ASYNC REFUSE starting options for seat %d", seat);
++					return;
++				}
++				std::this_thread::sleep_for(std::chrono::milliseconds(50));
++			}
++		}
++	}
+ 	// "Click" on color to remove us from it
+-	setPlayer(myFirstColor());
+-	while(myFirstColor() != PlayerColor::CANNOT_DETERMINE)
++	if(!std::getenv("HA_MAP") && !std::getenv("HEROES_SESSION"))
++		setPlayer(myFirstColor());
++	while(!std::getenv("HA_MAP") && !std::getenv("HEROES_SESSION") && myFirstColor() != PlayerColor::CANNOT_DETERMINE)
+ 		std::this_thread::sleep_for(std::chrono::milliseconds(50));
+ 
+ 	while(true)
+ 	{
+ 		try
+ 		{
++			std::scoped_lock lock(ENGINE->interfaceMutex);
+ 			sendStartGame();
+ 			break;
+ 		}
+diff --git a/client/Client.cpp b/client/Client.cpp
+index adad66c..5763b9b 100644
+--- a/client/Client.cpp
++++ b/client/Client.cpp
+@@ -260,14 +260,16 @@ void CClient::initPlayerInterfaces()
+ 		if(!vstd::contains(playerint, color))
+ 		{
+ 			logNetwork->info("Preparing interface for player %s", color.toString());
+-			if(playerInfo.second.isControlledByAI() || settings["session"]["onlyai"].Bool())
++			const auto * delegated = std::getenv("HEROES_DELEGATE");
++			const bool temporaryAI = delegated && std::getenv("HEROES_SESSION") && color.getNum() == std::atoi(delegated);
++			if(temporaryAI || playerInfo.second.isControlledByAI() || settings["session"]["onlyai"].Bool())
+ 			{
+ 				bool alliedToHuman = false;
+ 				for(const auto & allyInfo : gameState().getStartInfo()->playerInfos)
+ 					if (gameState().getPlayerTeam(allyInfo.first) == gameState().getPlayerTeam(playerInfo.first) && allyInfo.second.isControlledByHuman())
+ 						alliedToHuman = true;
+ 
+-				auto AiToGive = aiNameForPlayer(playerInfo.second, false, alliedToHuman);
++				auto AiToGive = aiNameForPlayer(playerInfo.second, false, !temporaryAI && alliedToHuman);
+ 				logNetwork->info("Player %s will be lead by %s", color.toString(), AiToGive);
+ 				installNewPlayerInterface(CDynLibHandler::getNewAI(AiToGive), color);
+ 			}
+@@ -401,6 +403,21 @@ void CClient::battleStarted(const BattleID & battleID)
+ 	const auto & leftSide = info->getSide(BattleSide::LEFT_SIDE);
+ 	const auto & rightSide = info->getSide(BattleSide::RIGHT_SIDE);
+ 
++	extern bool asyncHumanBattle;
++	const auto humanSide = [this](PlayerColor c) {
++		const auto & roster = gameState().getStartInfo()->playerInfos;
++		return c.isValidPlayer() && roster.count(c) && roster.at(c).isControlledByHuman();
++	};
++	asyncHumanBattle = std::getenv("HEROES_SESSION") && humanSide(leftSide.color) && humanSide(rightSide.color);
++	if(asyncHumanBattle)
++	{
++		auto size = [](const CCreatureSet * army) {
++			int total=0;
++			for(int i=0; i<7; ++i) total+=army->getStackCount(SlotID(i));
++			return total;
++		};
++		logGlobal->info("ASYNC BATTLE %d %d %d %d %d %d %d",leftSide.color.getNum(),rightSide.color.getNum(),info->tile.x,info->tile.y,info->tile.z,size(leftSide.getArmy()),size(rightSide.getArmy()));
++	}
+ 	for(auto & battleCb : battleCallbacks)
+ 	{
+ 		if(!battleCb.first.isValidPlayer() || battleCb.first == leftSide.color || battleCb.first == rightSide.color)
+@@ -445,7 +462,7 @@ void CClient::battleStarted(const BattleID & battleID)
+ 
+ 		if(att && att->isAutoFightOn)
+ 			endTacticPhaseIfEligible(att.get());
+-		else // def && def->isAutoFightOn
++		if(def && def->isAutoFightOn && (asyncHumanBattle || std::getenv("HA_ROUTE") || !att || !att->isAutoFightOn))
+ 			endTacticPhaseIfEligible(def.get());
+ 
+ 		att.reset();
+diff --git a/client/NetPacksClient.cpp b/client/NetPacksClient.cpp
+index 295572d..ef74896 100644
+--- a/client/NetPacksClient.cpp
++++ b/client/NetPacksClient.cpp
+@@ -39,11 +39,13 @@
+ #include "../lib/spells/CSpellHandler.h"
+ #include "../lib/CSoundBase.h"
+ #include "../lib/StartInfo.h"
++#include "../lib/networkPacks/PacksForServer.h"
+ #include "../lib/CConfigHandler.h"
+ #include "../lib/mapObjects/MiscObjects.h"
+ #include "../lib/mapObjects/CGMarket.h"
+ #include "../lib/mapObjects/CGTownInstance.h"
+ #include "../lib/gameState/CGameState.h"
++#include "../lib/gameState/HighScore.h"
+ #include "../lib/CStack.h"
+ #include "../lib/battle/BattleInfo.h"
+ #include "../lib/GameConstants.h"
+@@ -396,6 +398,26 @@ void ApplyClientNetPackVisitor::visitChangeObjPos(ChangeObjPos & pack)
+ 
+ void ApplyClientNetPackVisitor::visitPlayerEndsGame(PlayerEndsGame & pack)
+ {
++	if(std::getenv("HEROES_SESSION"))
++	{
++		const bool won = pack.victoryLossCheckResult.victory();
++		const auto score = HighScore::prepareHighScores(&cl.gameState(), pack.player, won);
++		logGlobal->info("ASYNC OUTCOME %d %d %d %d %d %d %d %d",pack.player.getNum(),int(won),score.day,score.difficulty,score.townAmount,int(score.usedCheat),int(score.hasGrail),int(score.allEnemiesDefeated));
++		for(auto it = pack.statistic.data.rbegin(); it != pack.statistic.data.rend(); ++it)
++		{
++			if(it->player != pack.player)
++				continue;
++			logGlobal->info("ASYNC STATS %d %d %d %d %d %d",pack.player.getNum(),it->numBattlesPlayer+it->numBattlesNeutral,it->numWinBattlesPlayer+it->numWinBattlesNeutral,it->numberHeroes,it->numberTowns,it->maxHeroLevel);
++			break;
++		}
++		logGlobal->info("ASYNC RESULT %d %d",pack.player.getNum(),int(won));
++		return;
++	}
++	if(std::getenv("HA_ROUTE"))
++	{
++		logGlobal->info("HA gameover seat=%d victory=%d loss=%d",pack.player.getNum(),int(pack.victoryLossCheckResult.victory()),int(pack.victoryLossCheckResult.loss()));
++		return;
++	}
+ 	callAllInterfaces(cl, &IGameEventsReceiver::gameOver, pack.player, pack.victoryLossCheckResult);
+ 
+ 	bool localHumanWinsGame = vstd::contains(cl.playerint, pack.player) && cl.gameInfo().getPlayerState(pack.player)->human && pack.victoryLossCheckResult.victory();
+@@ -789,6 +811,16 @@ void ApplyFirstClientNetPackVisitor::visitBattleUpdateGateState(BattleUpdateGate
+ 
+ void ApplyFirstClientNetPackVisitor::visitBattleResult(BattleResult & pack)
+ {
++	extern bool asyncHumanBattle;
++	if(asyncHumanBattle)
++	{
++		auto losses = [&](BattleSide side){
++			int total=0;
++			for(const auto & entry : pack.casualties[side]) total+=entry.second;
++			return total;
++		};
++		logGlobal->info("ASYNC LOSSES %d %d %d %d",losses(BattleSide::ATTACKER),losses(BattleSide::DEFENDER),int(pack.exp[BattleSide::ATTACKER]),int(pack.exp[BattleSide::DEFENDER]));
++	}
+ 	callBattleInterfaceIfPresentForBothSides(cl, pack.battleID, &IBattleEventsReceiver::battleEnd, pack.battleID, &pack, pack.queryID);
+ 	cl.battleFinished(pack.battleID);
+ }
+@@ -836,6 +868,15 @@ void ApplyClientNetPackVisitor::visitStacksInjured(StacksInjured & pack)
+ 
+ void ApplyClientNetPackVisitor::visitBattleResultsApplied(BattleResultsApplied & pack)
+ {
++	extern bool asyncHumanBattle;
++	if(asyncHumanBattle)
++	{
++		int moved=0;
++		for(const auto & transfer : pack.movingArtifacts)
++			moved+=int(transfer.artsPack0.size()+transfer.artsPack1.size());
++		logGlobal->info("ASYNC APPLIED %d %d %d",pack.victor.getNum(),pack.loser.getNum(),moved);
++		return;
++	}
+ 	if(!pack.learnedSpells.spells.empty())
+ 	{
+ 		const auto * hero = cl.gameInfo().getHero(pack.learnedSpells.hid);
+@@ -873,6 +914,16 @@ void ApplyClientNetPackVisitor::visitBattleResultsApplied(BattleResultsApplied &
+ 
+ void ApplyClientNetPackVisitor::visitBattleEnded(BattleEnded & pack)
+ {
++	if(std::getenv("HA_ROUTE")) logGlobal->info("HA battleEnded victor=%d loser=%d",pack.victor.getNum(),pack.loser.getNum());
++	extern bool asyncHumanBattle;
++	asyncHumanBattle=false;
++	extern std::function<void()> haAfterBattle;
++	if(std::getenv("HA_DUEL") && haAfterBattle)
++	{
++		logGlobal->info("HA ended winner=%d loser=%d", pack.victor.getNum(), pack.loser.getNum());
++		auto done = std::move(haAfterBattle);
++		done();
++	}
+ 	callInterfaceIfPresent(cl, pack.victor, &IGameEventsReceiver::battleEnded);
+ 	callInterfaceIfPresent(cl, pack.loser, &IGameEventsReceiver::battleEnded);
+ 	callInterfaceIfPresent(cl, PlayerColor::SPECTATOR, &IGameEventsReceiver::battleEnded);
+@@ -926,6 +977,27 @@ void ApplyClientNetPackVisitor::visitPlayerStartsTurn(PlayerStartsTurn & pack)
+ 	logNetwork->debug("Server gives turn to %s", pack.player.toString());
+ 
+ 	callAllInterfaces(cl, &IGameEventsReceiver::playerStartsTurn, pack.player);
++	if(const auto * delegated = std::getenv("HEROES_DELEGATE"))
++	{
++		const auto & roster = cl.gameState().getStartInfo()->playerInfos;
++		if(roster.at(pack.player).isControlledByHuman())
++		{
++			static bool started = false;
++			if(pack.queryID.hasValue() || (!started && pack.player.getNum() != std::atoi(delegated)))
++			{
++				logGlobal->error("ASYNC REFUSE delegated seat mismatch");
++				return;
++			}
++			if(started)
++			{
++				logGlobal->info("ASYNC HANDOFF %d %d",pack.player.getNum(),cl.gameState().getDate());
++				cl.sendRequest(SaveGame("Saves/Outgoing", false),pack.player,false);
++				return;
++			}
++			started = true;
++			logGlobal->info("ASYNC READY %d %d",pack.player.getNum(),cl.gameState().getDate());
++		}
++	}
+ 	callOnlyThatInterface(cl, pack.player, &CGameInterface::yourTurn, pack.queryID);
+ }
+ 
+diff --git a/client/PlayerLocalState.cpp b/client/PlayerLocalState.cpp
+index fc85b8d..0780860 100644
+--- a/client/PlayerLocalState.cpp
++++ b/client/PlayerLocalState.cpp
+@@ -171,7 +171,9 @@ void PlayerLocalState::setSelection(const CArmedInstance * selection, bool force
+ 
+ 	currentSelection = selection;
+ 
+-	if (adventureInt && selection)
++	// In an async game the other seats maintain local state but never own the shared map.
++	const auto * seat = std::getenv("HEROES_SEAT");
++	if (adventureInt && selection && (!seat || owner.playerID.getNum() == std::atoi(seat)))
+ 		adventureInt->onSelectionChanged(selection);
+ 	synchronizeState();
+ }
+diff --git a/client/adventureMap/AdventureMapInterface.cpp b/client/adventureMap/AdventureMapInterface.cpp
+index d8037f0..ab7c40e 100644
+--- a/client/adventureMap/AdventureMapInterface.cpp
++++ b/client/adventureMap/AdventureMapInterface.cpp
+@@ -199,6 +199,19 @@ void AdventureMapInterface::dim(Canvas & to)
+ 
+ void AdventureMapInterface::tick(uint32_t msPassed)
+ {
++	// The map view is rebuilt during a cold hotseat load. Center the active
++	// army once the adventure window has begun rendering the player's turn.
++	static const bool asyncSession = std::getenv("HEROES_SESSION") && !std::getenv("HA_ROUTE");
++	static int initialFrames = 3;
++	if(asyncSession && initialFrames && GAME->interface() && GAME->interface()->makingTurn)
++	{
++		const auto * army = GAME->interface()->localState->getCurrentArmy();
++		if(army && --initialFrames == 0)
++		{
++			centerOnTile(army->visitablePos());
++			logGlobal->info("ASYNC CAMERA %d %d", army->visitablePos().x, army->visitablePos().y);
++		}
++	}
+ 	handleMapScrollingUpdate(msPassed);
+ 
+ 	// we want animations to be active during enemy turn but map itself to be non-interactive
+@@ -208,6 +221,22 @@ void AdventureMapInterface::tick(uint32_t msPassed)
+ 
+ void AdventureMapInterface::handleMapScrollingUpdate(uint32_t timePassed)
+ {
++#ifdef VCMI_WINDOWS
++	static const bool preview = std::getenv("HEROES_FRAME") != nullptr;
++	if(preview)
++	{
++		extern Point previewPanDirection();
++		const auto direction = previewPanDirection();
++		if(direction != Point(0,0) && isActive() && shortcuts->optionMapScrollingActive())
++		{
++			const auto speed = settings["adventure"]["scrollSpeedPixels"].Float();
++			const auto scale = direction.x && direction.y ? 0.7071 : 1.0;
++			const auto pixels = int(speed * std::min<uint32_t>(timePassed, 50) * scale / 1000);
++			widget->getMapView()->onMapScrolled(direction * pixels);
++		}
++		return;
++	}
++#endif
+ 	/// Width of window border, in pixels, that triggers map scrolling
+ 	static constexpr int32_t borderScrollWidth = 15;
+ 
+diff --git a/client/adventureMap/AdventureMapWidget.cpp b/client/adventureMap/AdventureMapWidget.cpp
+index e3bc8d3..c6bb9cb 100644
+--- a/client/adventureMap/AdventureMapWidget.cpp
++++ b/client/adventureMap/AdventureMapWidget.cpp
+@@ -147,6 +147,24 @@ std::shared_ptr<CIntObject> AdventureMapWidget::buildMapImage(const JsonNode & i
+ 	Rect sourceArea = readSourceArea(input["sourceArea"], input["area"]);
+ 	ImagePath path = ImagePath::fromJson(input["image"]);
+ 
++	if(std::getenv("HEROES_PACK_FRAME"))
++	{
++		const auto & name = input["name"].String();
++		auto frame = [&](const std::string & file, Rect crop)
++		{
++			return std::make_shared<FilledTexturePlayerIndexed>(ImagePath::builtin("ha-frame/" + file), targetArea, crop);
++		};
++		if(name == "backgroundLeftTop")
++			return frame("lu", Rect(0,0,7,52));
++		if(name == "backgroundLeftCenter")
++			return frame("l", Rect(0,0,7,421));
++		if(name == "backgroundLeftBottom")
++			return frame("ld", Rect(0,1,7,91));
++		if(name == "backgroundTopCenter")
++			return frame("u", Rect(0,0,412,7));
++		if(name == "backgroundRightMinimap")
++			return frame("ru_v2", Rect(46,0,199,196));
++	}
+ 	if (vstd::contains(playerColoredImages, path))
+ 		return std::make_shared<FilledTexturePlayerIndexed>(path, targetArea, sourceArea);
+ 	else
+diff --git a/client/eventsSDL/InputSourceMouse.cpp b/client/eventsSDL/InputSourceMouse.cpp
+index 09ac000..452f4d9 100644
+--- a/client/eventsSDL/InputSourceMouse.cpp
++++ b/client/eventsSDL/InputSourceMouse.cpp
+@@ -56,6 +56,10 @@ void InputSourceMouse::handleEventMouseMotion(const SDL_MouseMotionEvent & motio
+ 		ENGINE->input().setCursorPosition(newPosition);
+ }
+ 
++// Scope browser modifiers to one synchronous stack click. No held keyboard
++// state survives a disconnect or affects unrelated windows.
++thread_local unsigned previewStackModifiers = 0;
++
+ void InputSourceMouse::handleEventMouseButtonDown(const SDL_MouseButtonEvent & button)
+ {
+ 	Point position = Point(button.x, button.y) / ENGINE->screenHandler().getScalingFactor();
+@@ -63,10 +67,13 @@ void InputSourceMouse::handleEventMouseButtonDown(const SDL_MouseButtonEvent & b
+ 	switch(button.button)
+ 	{
+ 		case SDL_BUTTON_LEFT:
++			if(std::getenv("HEROES_FRAME"))
++				previewStackModifiers = button.which & 7u;
+ 			if(button.clicks > 1)
+ 				ENGINE->events().dispatchMouseDoubleClick(position, mouseToleranceDistance);
+ 			else
+ 				ENGINE->events().dispatchMouseLeftButtonPressed(position, mouseToleranceDistance);
++			previewStackModifiers = 0;
+ 			break;
+ 		case SDL_BUTTON_RIGHT:
+ 			ENGINE->events().dispatchShowPopup(position, mouseToleranceDistance);
+diff --git a/client/lobby/CLobbyScreen.cpp b/client/lobby/CLobbyScreen.cpp
+index 13fc5d5..009a9c6 100644
+--- a/client/lobby/CLobbyScreen.cpp
++++ b/client/lobby/CLobbyScreen.cpp
+@@ -27,6 +27,7 @@
+ #include "../widgets/GraphicalPrimitiveCanvas.h"
+ #include "../windows/InfoWindows.h"
+ #include "../render/Colors.h"
++#include "../render/Canvas.h"
+ #include "../globalLobby/GlobalLobbyClient.h"
+ 
+ #include "../../lib/CConfigHandler.h"
+@@ -37,6 +38,112 @@
+ #include "../../lib/rmg/CMapGenOptions.h"
+ #include "../../lib/GameLibrary.h"
+ 
++namespace DesktopPicker
++{
++	static std::string mapURI;
++	static int eligible = 0, humans = 0, occupied = 0, seat = -1;
++
++	bool active() { return std::getenv("HEROES_DESKTOP_PICKER") != nullptr; }
++	bool joining() { return std::getenv("HEROES_JOIN_OPTIONS") != nullptr; }
++	bool mine(PlayerColor color) { return color.getNum() == seat; }
++	bool human(PlayerColor color) { return humans & (1 << color.getNum()); }
++	bool claimed(PlayerColor color) { return occupied & (1 << color.getNum()); }
++
++	static void load(const std::string & uri, const StartInfo & info)
++	{
++		if(info.playerInfos.empty() || (uri == mapURI && eligible))
++			return;
++		mapURI = uri;
++		eligible = humans = occupied = 0;
++		seat = -1;
++		if(joining())
++		{
++			const auto * roles = std::getenv("HEROES_PICK_ROLES");
++			std::istringstream input(roles ? roles : "");
++			input >> humans >> occupied;
++		}
++		for(const auto & entry : info.playerInfos)
++		{
++			auto color = entry.first;
++			if(!SEL->getPlayerInfo(color).canHumanPlay)
++				continue;
++			eligible |= 1 << color.getNum();
++			if(!joining() && (!SEL->getPlayerInfo(color).canComputerPlay || (humans & (humans - 1)) == 0))
++				humans |= 1 << color.getNum();
++			if(seat < 0 && human(color) && !claimed(color))
++				seat = color.getNum();
++		}
++	}
++
++	static void refresh()
++	{
++		ENGINE->dispatchMainThread([](){
++			if(auto * screen = dynamic_cast<CLobbyScreen *>(SEL))
++				screen->updateAfterStateChange();
++		});
++	}
++
++	void select(PlayerColor color)
++	{
++		if(mine(color) || claimed(color) || !(eligible & (1 << color.getNum())) || (joining() && !human(color)))
++			return;
++		if(seat >= 0)
++		{
++			// Release any hero previously selected for a seat we are giving up.
++			const PlayerColor previous(seat);
++			auto & server = GAME->server();
++			server.setPlayerOption(LobbyChangePlayerOption::TOWN_ID, SEL->getPlayerInfo(previous).defaultCastle().getNum(), previous);
++			server.setPlayerOption(LobbyChangePlayerOption::BONUS_ID, int(PlayerStartingBonus::RANDOM), previous);
++		}
++		seat = color.getNum();
++		humans |= 1 << seat;
++		refresh();
++	}
++
++	void toggleInvite(PlayerColor color)
++	{
++		if(joining() || mine(color) || !(eligible & (1 << color.getNum())) || !SEL->getPlayerInfo(color).canComputerPlay)
++			return;
++		humans ^= 1 << color.getNum();
++		refresh();
++	}
++
++	static bool confirm(const StartInfo & info)
++	{
++		if(seat < 0 || !(humans & (1 << seat)) || (humans & ~eligible) || (occupied & (1 << seat)))
++			return false;
++		const auto & player = info.playerInfos.at(PlayerColor(seat));
++		logGlobal->info("ASYNC DESKTOP %s|%d %d %d %d %d", mapURI, humans, seat,
++			player.castle.getNum(), player.hero.getNum(), int(player.bonus));
++		return true;
++	}
++}
++
++namespace
++{
++class ConfirmCaption final : public CIntObject
++{
++public:
++	ConfirmCaption() { pos = Rect(0, 0, 126, 30); }
++	void showAll(Canvas & to) override
++	{
++		// Keep the scenario button's carved ends and bevel the inset lettering panel.
++		for(int y = 0; y < pos.h; ++y)
++		{
++			const int tone = std::abs(y - 11) + (y % 3);
++			to.drawColor(Rect(pos.x, pos.y + y, pos.w, 1), ColorRGBA(255-tone, 231-2*tone, 164-3*tone, 255));
++		}
++		to.drawBorder(pos, ColorRGBA(137, 91, 32, 255));
++		to.drawColor(Rect(pos.x+1, pos.y+1, pos.w-2, 1), ColorRGBA(255, 246, 200, 255));
++		to.drawColor(Rect(pos.x+1, pos.y+pos.h-2, pos.w-2, 1), ColorRGBA(192, 137, 62, 255));
++		const auto * screen = dynamic_cast<CLobbyScreen *>(SEL);
++		const char * caption = DesktopPicker::active() && screen && screen->curTab != screen->tabOpt ? "NEXT" : "CONFIRM";
++		to.drawText(pos.center()+Point(1,1), FONT_BIG, ColorRGBA(255, 243, 189, 255), ETextAlignment::CENTER, caption);
++		to.drawText(pos.center(), FONT_BIG, ColorRGBA(39, 21, 5, 255), ETextAlignment::CENTER, caption);
++	}
++};
++}
++
+ CLobbyScreen::CLobbyScreen(ESelectionScreen screenType, bool hideScreen)
+ 	: CSelectionBase(screenType), bonusSel(nullptr)
+ {
+@@ -62,7 +169,7 @@ CLobbyScreen::CLobbyScreen(ESelectionScreen screenType, bool hideScreen)
+ 		});
+ 
+ 		buttonOptions = std::make_shared<CButton>(Point(411, 510), AnimationPath::builtin("GSPBUTT.DEF"), LIBRARY->generaltexth->zelp[46], std::bind(&CLobbyScreen::toggleTab, this, tabOpt), EShortcut::LOBBY_ADDITIONAL_OPTIONS);
+-		if(settings["general"]["enableUiEnhancements"].Bool())
++		if(!std::getenv("HEROES_PICKER") && settings["general"]["enableUiEnhancements"].Bool())
+ 		{
+ 			if(screenType == ESelectionScreen::newGame)
+ 				buttonBattleMode = std::make_shared<CButton>(Point(619, 80), AnimationPath::builtin("GSPButton2Arrow"), CButton::tooltip("", LIBRARY->generaltexth->translate("vcmi.lobby.battleOnlyMode.help")), [this](){
+@@ -99,6 +206,8 @@ CLobbyScreen::CLobbyScreen(ESelectionScreen screenType, bool hideScreen)
+ 		card->iconDifficulty->addCallback(std::bind(&IServerAPI::setDifficulty, &GAME->server(), _1));
+ 
+ 		buttonStart = std::make_shared<CButton>(Point(411, 535), AnimationPath::builtin("SCNRBEG.DEF"), LIBRARY->generaltexth->zelp[103], std::bind(&CLobbyScreen::start, this, false), EShortcut::LOBBY_BEGIN_STANDARD_GAME);
++		if(std::getenv("HEROES_PICKER"))
++			buttonStart->setOverlay(std::make_shared<ConfirmCaption>());
+ 		initLobby();
+ 		break;
+ 	}
+@@ -122,6 +231,8 @@ CLobbyScreen::CLobbyScreen(ESelectionScreen screenType, bool hideScreen)
+ 	buttonBack = std::make_shared<CButton>(Point(581, 535), AnimationPath::builtin("SCNRBACK.DEF"), LIBRARY->generaltexth->zelp[105], [&]()
+ 	{
+ 		bool wasInLobbyRoom = GAME->server().inLobbyRoom();
++		if(std::getenv("HEROES_PICKER"))
++			logGlobal->info("ASYNC PICK CANCEL");
+ 		GAME->server().sendClientDisconnecting();
+ 		close();
+ 
+@@ -298,6 +409,19 @@ void CLobbyScreen::startCampaign()
+ 
+ void CLobbyScreen::startScenario(bool allowOnlyAI)
+ {
++	if(DesktopPicker::active())
++	{
++		if(!GAME->server().mi || !GAME->server().si || GAME->server().mi->isRandomMap)
++			return;
++		if(curTab != tabOpt)
++		{
++			toggleTab(tabOpt);
++			return;
++		}
++		if(DesktopPicker::confirm(*GAME->server().si))
++			buttonStart->block(true);
++		return;
++	}
+ 	if (tabRand && GAME->server().si->mapGenOptions)
+ 	{
+ 		// Save RMG settings at game start
+@@ -310,6 +434,23 @@ void CLobbyScreen::startScenario(bool allowOnlyAI)
+ 
+ 	if (GAME->server().validateGameStart(allowOnlyAI))
+ 	{
++		if(std::getenv("HEROES_PICKER"))
++		{
++			const auto info = GAME->server().si;
++			std::ostringstream output;
++			for(const auto & [color, player] : info->playerInfos)
++			{
++				if((color.getNum() == 6) != player.connectedPlayerIDs.empty())
++				{
++					CInfoWindow::showInfoDialog("Use Red, Blue and Purple for humans and Teal for the computer.", {});
++					return;
++				}
++				output << ' ' << color.getNum() << ' ' << player.castle.getNum() << ' ' << player.hero.getNum() << ' ' << int(player.bonus);
++			}
++			logGlobal->info("ASYNC PICK %s|%d|%s", GAME->server().mi->fileURI, int(info->difficulty), output.str());
++			buttonStart->block(true);
++			return;
++		}
+ 		GAME->server().sendStartGame(allowOnlyAI);
+ 		buttonStart->block(true);
+ 	}
+@@ -337,9 +478,9 @@ void CLobbyScreen::toggleMode(bool host)
+ 	if(buttonRMG)
+ 	{
+ 		buttonRMG->setTextOverlay("  " + LIBRARY->generaltexth->allTexts[740], FONT_SMALL, buttonColor);
+-		buttonRMG->block(!host);
++		buttonRMG->block(!host || std::getenv("HEROES_PICKER"));
+ 	}
+-	buttonSelect->block(!host);
++	buttonSelect->block(!host || std::getenv("HEROES_JOIN_OPTIONS"));
+ 	buttonOptions->block(!host);
+ 
+ 	if (buttonBattleMode)
+@@ -375,7 +516,8 @@ void CLobbyScreen::updateAfterStateChange()
+ 	OBJECT_CONSTRUCTION;
+ 	onRemoteClientLobbyStateChanged();
+ 	const bool shouldFilterByPlayerCount = screenType == ESelectionScreen::newGame && GAME->server().loadMode == ELoadMode::MULTI;
+-	const size_t requiredHumanPlayers = shouldFilterByPlayerCount ? std::max<size_t>(2, GAME->server().playerNames.size()) : 0;
++	const size_t requiredHumanPlayers = DesktopPicker::active() ? 1 :
++		(shouldFilterByPlayerCount ? std::max<size_t>(2, GAME->server().playerNames.size()) : 0);
+ 	if(!compatibilityFilterInitialized || (shouldFilterByPlayerCount && requiredHumanPlayers != lastRequiredHumanPlayers))
+ 	{
+ 		tabSel->rememberCurrentSelection();
+@@ -407,6 +549,8 @@ void CLobbyScreen::updateAfterStateChange()
+ 
+ 	if(GAME->server().mi)
+ 	{
++		if(DesktopPicker::active())
++			DesktopPicker::load(GAME->server().mi->fileURI, *GAME->server().si);
+ 		if (tabOpt)
+ 			tabOpt->recreate();
+ 		if (tabTurnOptions)
+@@ -423,7 +567,34 @@ void CLobbyScreen::updateAfterStateChange()
+ 
+ 	if (card->iconDifficulty)
+ 	{
+-		if (screenType == ESelectionScreen::loadGame)
++		if(const auto * options = std::getenv("HEROES_JOIN_OPTIONS"))
++		{
++			std::istringstream input(options);
++			int difficulty = 1;
++			input >> difficulty;
++			card->iconDifficulty->setSelectedOnly(difficulty);
++			if(!asyncOptionsLoaded && GAME->server().mi && !GAME->server().si->playerInfos.empty())
++			{
++				asyncOptionsLoaded = true;
++				GAME->server().setDifficulty(difficulty);
++				int seat, faction, hero, bonus;
++				while(input >> seat >> faction >> hero >> bonus)
++				{
++					const PlayerColor color(seat);
++					if(faction >= 0)
++						GAME->server().setPlayerOption(LobbyChangePlayerOption::TOWN_ID, faction, color);
++					if(hero >= 0)
++						GAME->server().setPlayerOption(LobbyChangePlayerOption::HERO_ID, hero, color);
++					if(bonus >= 0)
++						GAME->server().setPlayerOption(LobbyChangePlayerOption::BONUS_ID, bonus, color);
++				}
++				if(curTab != tabOpt)
++					CSelectionBase::toggleTab(tabOpt);
++			}
++		}
++		else if(DesktopPicker::active())
++			card->iconDifficulty->setSelectedOnly(1);
++		else if (screenType == ESelectionScreen::loadGame)
+ 		{
+ 			// When loading the game, only one button in the difficulty toggle group should be enabled, so here disable all other buttons first, then make selection
+ 			card->iconDifficulty->setSelectedOnly(GAME->server().si->difficulty);
+diff --git a/client/lobby/CLobbyScreen.h b/client/lobby/CLobbyScreen.h
+index c0d7ec8..fa90ee2 100644
+--- a/client/lobby/CLobbyScreen.h
++++ b/client/lobby/CLobbyScreen.h
+@@ -14,6 +14,19 @@
+ class CBonusSelection;
+ class GraphicalPrimitiveCanvas;
+ 
++// The desktop selector runs in its own client process. Its local hotseat
++// connections are never used as the list of online players.
++namespace DesktopPicker
++{
++	bool active();
++	bool joining();
++	bool mine(PlayerColor color);
++	bool human(PlayerColor color);
++	bool claimed(PlayerColor color);
++	void select(PlayerColor color);
++	void toggleInvite(PlayerColor color);
++}
++
+ class CLobbyScreen final : public CSelectionBase
+ {
+ public:
+@@ -40,6 +53,7 @@ private:
+ 
+ 	bool waitingForPlayersMessageShown = false;
+ 	bool compatibilityFilterInitialized = false;
++	bool asyncOptionsLoaded = false;
+ 	size_t lastRequiredHumanPlayers = 0;
+ 	std::string lastCompatibilityNotice;
+ 
+diff --git a/client/lobby/CSelectionBase.cpp b/client/lobby/CSelectionBase.cpp
+index 209d3f8..403522d 100644
+--- a/client/lobby/CSelectionBase.cpp
++++ b/client/lobby/CSelectionBase.cpp
+@@ -589,10 +589,15 @@ void CFlagBox::recreate()
+ 	OBJECT_CONSTRUCTION;
+ 	const int alliesX = 5 + (int)labelAllies->getWidth();
+ 	const int enemiesX = 5 + 133 + (int)labelEnemies->getWidth();
++	auto mine = GAME->server().myFirstColor();
++	if(DesktopPicker::active())
++		for(const auto & entry : GAME->server().si->playerInfos)
++			if(DesktopPicker::mine(entry.first))
++				mine = entry.first;
+ 	for(auto i = GAME->server().si->playerInfos.cbegin(); i != GAME->server().si->playerInfos.cend(); i++)
+ 	{
+ 		auto flag = std::make_shared<CAnimImage>(AnimationPath::builtin("ITGFLAGS.DEF"), i->first.getNum(), 0);
+-		if(i->first == GAME->server().myFirstColor() || GAME->server().getPlayerTeamId(i->first) == GAME->server().getPlayerTeamId(GAME->server().myFirstColor()))
++		if(i->first == mine || GAME->server().getPlayerTeamId(i->first) == GAME->server().getPlayerTeamId(mine))
+ 		{
+ 			flag->moveTo(Point(pos.x + alliesX + (int)flagsAllies.size()*flag->pos.w, pos.y));
+ 			flagsAllies.push_back(flag);
+diff --git a/client/lobby/OptionsTab.cpp b/client/lobby/OptionsTab.cpp
+index edf3c77..9209b6d 100644
+--- a/client/lobby/OptionsTab.cpp
++++ b/client/lobby/OptionsTab.cpp
+@@ -9,6 +9,17 @@
+  */
+ #include "StdInc.h"
+ #include "OptionsTab.h"
++#include "CLobbyScreen.h"
++
++static bool lockedAsyncSeat(PlayerColor color)
++{
++	if(DesktopPicker::active())
++		return !DesktopPicker::mine(color);
++	const auto * seat = std::getenv("HEROES_PICK_SEAT");
++	if(color.getNum() == 6 && !std::getenv("HEROES_JOIN_OPTIONS"))
++		return false;
++	return seat && std::atoi(seat) != color.getNum();
++}
+ 
+ #include "CSelectionBase.h"
+ 
+@@ -52,7 +63,7 @@
+ 
+ static JsonPath optionsTabConfigLocation()
+ {
+-	if(settings["general"]["enableUiEnhancements"].Bool())
++	if(settings["general"]["enableUiEnhancements"].Bool() && !DesktopPicker::active())
+ 		return JsonPath::builtin("config/widgets/playerOptionsTab.json");
+ 	else
+ 		return JsonPath::builtin("config/widgets/advancedOptionsTab.json");
+@@ -88,6 +99,17 @@ void OptionsTab::recreate()
+ 	}
+ 
+ 	OptionsTabBase::recreate();
++	if(DesktopPicker::active())
++	{
++		if(auto slider = widget<CIntObject>("sliderTurnDuration"))
++			slider->setEnabled(false);
++		if(auto subtitle = widget<CMultiLineLabel>("labelSubTitle"))
++			subtitle->setText(DesktopPicker::joining()
++				? "Click an open flag to play that colour.\nChoose your town, hero and bonus."
++				: "Click a flag to play that colour.\nClick Invite or Set AI to change the other seats.");
++		if(auto heading = widget<CMultiLineLabel>("labelPlayerNameAndHandicap"))
++			heading->setText("Player\nSeat");
++	}
+ }
+ 
+ size_t OptionsTab::CPlayerSettingsHelper::getImageIndex(bool big)
+@@ -952,7 +974,7 @@ void OptionsTab::SelectedBox::clickReleased(const Point & cursorPosition)
+ 		return;
+ 	
+ 	PlayerInfo pi = SEL->getPlayerInfo(playerSettings.color);
+-	const bool foreignPlayer = GAME->server().isGuest() && !GAME->server().isMyColor(playerSettings.color);
++	const bool foreignPlayer = lockedAsyncSeat(playerSettings.color) || (GAME->server().isGuest() && !GAME->server().isMyColor(playerSettings.color));
+ 
+ 	if(selectionType == SelType::TOWN && ((pi.allowedFactions.size() < 2 && !pi.isFactionRandom) || foreignPlayer))
+ 		return;
+@@ -969,6 +991,8 @@ void OptionsTab::SelectedBox::clickReleased(const Point & cursorPosition)
+ 
+ void OptionsTab::SelectedBox::scrollBy(int distance)
+ {
++	if(lockedAsyncSeat(playerSettings.color))
++		return;
+ 	// FIXME: currently options tab is completely recreacted from scratch whenever we receive any information from server
+ 	// because of that, panning event gets interrupted (due to destruction of element)
+ 	// so, currently, gesture will always move selection only by 1, and then wait for recreation from server info
+@@ -1032,22 +1056,41 @@ OptionsTab::PlayerOptionsEntry::PlayerOptionsEntry(const PlayerSettings & S, con
+ 	}};
+ 
+ 	background = std::make_shared<CPicture>(ImagePath::builtin(bgs[s->color]), 0, 0);
+-	if(s->isControlledByAI() || GAME->server().isGuest())
++	if(DesktopPicker::active())
++	{
++		const auto color = s->color;
++		name = DesktopPicker::mine(color) ? "Me" : DesktopPicker::claimed(color) ? "Taken"
++			: !DesktopPicker::human(color) ? "AI" : DesktopPicker::joining() ? "Open" : "Invited";
++	}
++	if(s->isControlledByAI() || GAME->server().isGuest() || std::getenv("HEROES_PICKER"))
+ 		labelPlayerName = std::make_shared<CLabel>(55, 10, EFonts::FONT_SMALL, ETextAlignment::CENTER, Colors::WHITE, name, 95);
+ 	else
+ 		labelPlayerNameEdit = std::make_shared<CTextInputWithConfirm>(Rect(6, 3, 95, 15), EFonts::FONT_SMALL, ETextAlignment::CENTER, name, false, [this](){ updateName(); });
+ 
+-	labelWhoCanPlay = std::make_shared<CMultiLineLabel>(Rect(6, 21, 45, 26), EFonts::FONT_TINY, ETextAlignment::CENTER, Colors::WHITE, LIBRARY->generaltexth->arraytxt[206 + whoCanPlay]);
++	static const std::array<std::string, 8> colors = {"Red","Blue","Tan","Green","Orange","Purple","Teal","Pink"};
++	labelWhoCanPlay = std::make_shared<CMultiLineLabel>(Rect(6, 21, 45, 26), EFonts::FONT_TINY, ETextAlignment::CENTER, Colors::WHITE,
++		DesktopPicker::active() ? colors.at(s->color.getNum()) : LIBRARY->generaltexth->arraytxt[206 + whoCanPlay]);
+ 
+ 	auto hasHandicap = [this](){ return s->handicap.startBonus.empty() && s->handicap.percentIncome == 100 && s->handicap.percentGrowth == 100; };
+ 	std::string labelHandicapText = hasHandicap() ? LIBRARY->generaltexth->arraytxt[210] : MetaString::createFromTextID("vcmi.lobby.handicap").toString();
+-	labelHandicap = std::make_shared<CMultiLineLabel>(Rect(55, 23, 46, 24), EFonts::FONT_TINY, ETextAlignment::CENTER, Colors::WHITE, labelHandicapText);
+-	handicap = std::make_shared<LRClickableArea>(Rect(53, 23, 50, 24), [](){
+-		if(!GAME->server().isHost())
++	const bool canToggle = DesktopPicker::active() && !DesktopPicker::joining() && !DesktopPicker::mine(s->color)
++		&& pi->canHumanPlay && pi->canComputerPlay;
++	if(DesktopPicker::active())
++		labelHandicapText = canToggle ? (DesktopPicker::human(s->color) ? "Set AI" : "Invite") : "";
++	labelHandicap = std::make_shared<CMultiLineLabel>(Rect(55, 23, 46, 24), EFonts::FONT_TINY, ETextAlignment::CENTER, canToggle ? Colors::YELLOW : Colors::WHITE, labelHandicapText);
++	handicap = std::make_shared<LRClickableArea>(Rect(53, 23, 50, 24), [this](){
++		if(DesktopPicker::active())
++		{
++			DesktopPicker::toggleInvite(s->color);
++			return;
++		}
++		if(!GAME->server().isHost() || std::getenv("HEROES_PICKER"))
+ 			return;
+ 		
+ 		ENGINE->windows().createAndPushWindow<HandicapWindow>();
+ 	}, [this, hasHandicap](){
++		if(DesktopPicker::active())
++			return;
+ 		if(hasHandicap())
+ 			CRClickPopup::createAndPush(MetaString::createFromTextID("core.help.124.help").toString());
+ 		else
+@@ -1101,7 +1144,8 @@ OptionsTab::PlayerOptionsEntry::PlayerOptionsEntry(const PlayerSettings & S, con
+ 			std::bind(&OptionsTab::onSetPlayerClicked, &parentTab, *s)
+ 		);
+ 		flag->setHoverable(true);
+-		flag->block(GAME->server().isGuest());
++		flag->block(GAME->server().isGuest() || (DesktopPicker::active() && DesktopPicker::joining()
++			&& (DesktopPicker::claimed(s->color) || !DesktopPicker::human(s->color))));
+ 	}
+ 	else
+ 		flag = nullptr;
+@@ -1126,6 +1170,13 @@ void OptionsTab::PlayerOptionsEntry::updateName() {
+ 
+ void OptionsTab::onSetPlayerClicked(const PlayerSettings & ps) const
+ {
++	if(DesktopPicker::active())
++	{
++		DesktopPicker::select(ps.color);
++		return;
++	}
++	if(std::getenv("HEROES_PICKER"))
++		return;
+ 	if(ps.isControlledByAI() || humanPlayers > 1)
+ 		GAME->server().setPlayer(ps.color);
+ }
+@@ -1135,7 +1186,7 @@ void OptionsTab::PlayerOptionsEntry::hideUnavailableButtons()
+ 	if(!buttonTownLeft)
+ 		return;
+ 
+-	const bool foreignPlayer = GAME->server().isGuest() && !GAME->server().isMyColor(s->color);
++	const bool foreignPlayer = lockedAsyncSeat(s->color) || (GAME->server().isGuest() && !GAME->server().isMyColor(s->color));
+ 
+ 	if((pi->allowedFactions.size() < 2 && !pi->isFactionRandom) || foreignPlayer)
+ 	{
+diff --git a/client/lobby/OptionsTabBase.cpp b/client/lobby/OptionsTabBase.cpp
+index f103e9e..8563a4f 100644
+--- a/client/lobby/OptionsTabBase.cpp
++++ b/client/lobby/OptionsTabBase.cpp
+@@ -445,7 +445,7 @@ void OptionsTabBase::recreate(bool campaign)
+ 		buttonTurnOptions->block(GAME->server().isGuest() || campaign);
+ 	}
+ 
+-	if(SEL->screenType == ESelectionScreen::scenarioInfo)
++	if(SEL->screenType == ESelectionScreen::scenarioInfo || std::getenv("HEROES_PICKER"))
+ 	{
+ 		if(auto timerPresetSelector = widget<CIntObject>("timerPresetSelector"))
+ 			timerPresetSelector->setEnabled(false);
+diff --git a/client/lobby/SelectionTab.cpp b/client/lobby/SelectionTab.cpp
+index 3eef7dd..817db85 100644
+--- a/client/lobby/SelectionTab.cpp
++++ b/client/lobby/SelectionTab.cpp
+@@ -672,7 +672,7 @@ void SelectionTab::filter(int size, bool selectFirst)
+ 			int firstPos = boost::range::find_if(curItems, [](std::shared_ptr<ElementInfo> e) { return !e->isFolder; }) - curItems.begin();
+ 			if(firstPos < curItems.size())
+ 			{
+-				slider->scrollTo(firstPos);
++				slider->scrollTo(std::getenv("HEROES_DESKTOP_PICKER") ? 0 : firstPos);
+ 				callOnSelect(curItems[firstPos]);
+ 				selectAbs(firstPos);
+ 			}
+@@ -850,6 +850,8 @@ int SelectionTab::getLine(const Point & clickPos) const
+ 
+ void SelectionTab::selectFileName(std::string fname)
+ {
++	if(std::getenv("HEROES_DESKTOP_PICKER") && std::getenv("HEROES_HOTA_PICKER"))
++		fname = "HA_NO_PREVIOUS_SELECTION";
+ 	boost::to_upper(fname);
+ 
+ 	for(int i = (int)allItems.size() - 1; i >= 0; i--)
+@@ -865,11 +867,14 @@ void SelectionTab::selectFileName(std::string fname)
+ 
+ 	filter(-1);
+ 
++	if(std::getenv("HEROES_HOTA_PICKER"))
++		logGlobal->info("ASYNC MAP LIST %d total %d visible %d hidden", int(allItems.size()), int(curItems.size()), int(hiddenIncompatibleMapsCount));
++
+ 	for(int i = (int)curItems.size() - 1; i >= 0; i--)
+ 	{
+ 		if(boost::to_upper_copy(curItems[i]->fileURI) == fname)
+ 		{
+-			slider->scrollTo(i);
++			slider->scrollTo(std::getenv("HEROES_DESKTOP_PICKER") && i < slider->getCapacity() ? 0 : i);
+ 			selectAbs(i);
+ 			return;
+ 		}
+@@ -878,7 +883,7 @@ void SelectionTab::selectFileName(std::string fname)
+ 	int firstPos = boost::range::find_if(curItems, [](std::shared_ptr<ElementInfo> e) { return !e->isFolder; }) - curItems.begin();
+ 	if(firstPos < curItems.size())
+ 	{
+-		slider->scrollTo(firstPos);
++		slider->scrollTo(std::getenv("HEROES_DESKTOP_PICKER") ? 0 : firstPos);
+ 		selectAbs(firstPos);
+ 	}
+ 	else if(callOnSelect)
+diff --git a/client/mainmenu/CHighScoreScreen.cpp b/client/mainmenu/CHighScoreScreen.cpp
+index bc46f48..b9fd0c4 100644
+--- a/client/mainmenu/CHighScoreScreen.cpp
++++ b/client/mainmenu/CHighScoreScreen.cpp
+@@ -227,15 +227,17 @@ CHighScoreInputScreen::CHighScoreInputScreen(bool won, HighScoreCalculation calc
+ 		for (int i = 0; i < 5; i++)
+ 			texts.push_back(std::make_shared<CMultiLineLabel>(Rect(textareaW * i + border - (textareaW / 2), 530, textareaW, 100), FONT_HIGH_SCORE, ETextAlignment::TOPCENTER, Colors::WHITE, t[i]));
+  
+-		ENGINE->music().playMusic(AudioPath::builtin("music/Win Scenario"), true, true);
++		if(!std::getenv("HEROES_END_SCREEN"))
++			ENGINE->music().playMusic(AudioPath::builtin("music/Win Scenario"), true, true);
+ 	}
+ 	else
+ 	{
+ 		videoPlayer = std::make_shared<VideoWidgetOnce>(Point(0, 0), VideoPath::builtin("LOSEGAME.SMK"), true, this);
+-		ENGINE->music().playMusic(AudioPath::builtin("music/UltimateLose"), false, true);
++		if(!std::getenv("HEROES_END_SCREEN"))
++			ENGINE->music().playMusic(AudioPath::builtin("music/UltimateLose"), false, true);
+ 	}
+ 
+-	if (settings["general"]["enableUiEnhancements"].Bool())
++	if (!std::getenv("HEROES_END_SCREEN") && settings["general"]["enableUiEnhancements"].Bool())
+ 	{
+ 		statisticButton = std::make_shared<CButton>(Point(726, 10), AnimationPath::builtin("TPTAV02.DEF"), CButton::tooltip(LIBRARY->generaltexth->translate("vcmi.statisticWindow.statistics")), [this](){ ENGINE->windows().createAndPushWindow<CStatisticScreen>(stat); }, EShortcut::HIGH_SCORES_STATISTICS);
+ 		texts.push_back(std::make_shared<CLabel>(716, 25, EFonts::FONT_HIGH_SCORE, ETextAlignment::CENTERRIGHT, Colors::WHITE, LIBRARY->generaltexth->translate("vcmi.statisticWindow.statistics") + ":"));
+@@ -244,6 +246,12 @@ CHighScoreInputScreen::CHighScoreInputScreen(bool won, HighScoreCalculation calc
+ 
+ void CHighScoreInputScreen::stopMusicAndClose()
+ {
++	if(std::getenv("HEROES_END_SCREEN"))
++	{
++		logGlobal->info("ASYNC DISMISSED");
++		GAME->onShutdownRequested(false);
++		return;
++	}
+ 	GAME->mainmenu()->playMusic();
+ 	close();
+ }
+@@ -323,7 +331,7 @@ void CHighScoreInputScreen::clickPressed(const Point & cursorPosition)
+ 
+ 	OBJECT_CONSTRUCTION;
+ 
+-	if(!won)
++	if(!won || std::getenv("HEROES_END_SCREEN"))
+ 	{
+ 		stopMusicAndClose();
+ 		return;
+diff --git a/client/render/CBitmapHandler.cpp b/client/render/CBitmapHandler.cpp
+index 1318ca1..114bc84 100644
+--- a/client/render/CBitmapHandler.cpp
++++ b/client/render/CBitmapHandler.cpp
+@@ -116,7 +116,22 @@ SDL_Surface * BitmapHandler::loadBitmapFromDir(const ImagePath & path)
+ 	try {
+ 		auto readFile = CResourceHandler::get()->load(path)->readAll();
+ 
+-		if (isPCX(readFile.first.get()))
++		const auto * bytes = readFile.first.get();
++		if(readFile.second >= 40 && std::getenv("HEROES_LOCAL_HD") && std::memcmp(bytes, "P32F", 4) == 0)
++		{
++			// Locally supplied HotA portraits use bottom-up BGRA rows.
++			const auto width = read_le_u32(bytes + 24);
++			const auto height = read_le_u32(bytes + 28);
++			if(!((width == 58 && height == 64) || (width == 48 && height == 32))
++				|| read_le_u32(bytes + 16) != 40 || readFile.second != 40 + width * height * 4)
++				return nullptr;
++			ret = SDL_CreateRGBSurfaceWithFormat(0, width, height, 32, SDL_PIXELFORMAT_BGRA32);
++			if(!ret)
++				return nullptr;
++			for(ui32 y = 0; y < height; ++y)
++				std::memcpy(static_cast<ui8 *>(ret->pixels) + y * ret->pitch, bytes + 40 + (height - y - 1) * width * 4, width * 4);
++		}
++		else if (isPCX(readFile.first.get()))
+ 		{//H3-style PCX
+ 			ret = loadH3PCX(readFile.first.get(), readFile.second);
+ 			if (!ret)
+diff --git a/client/renderSDL/ScreenHandler.cpp b/client/renderSDL/ScreenHandler.cpp
+index 09819e1..fb39c56 100644
+--- a/client/renderSDL/ScreenHandler.cpp
++++ b/client/renderSDL/ScreenHandler.cpp
+@@ -40,6 +40,92 @@
+ #endif
+ 
+ #include <SDL.h>
++#ifdef VCMI_WINDOWS
++#include <boost/interprocess/windows_shared_memory.hpp>
++#include <boost/interprocess/mapped_region.hpp>
++
++// The renderer and adventure map tick share the UI thread. A lost browser
++// connection must stop motion even when the launcher is no longer polling.
++static Uint32 previewPanWord = 0;
++static Uint32 previewPanTime = 0;
++
++Point previewPanDirection()
++{
++	const auto code = previewPanWord & 15u;
++	if(code >= 9 || !previewPanWord || SDL_GetTicks() - previewPanTime > 300)
++		return Point(0, 0);
++	return Point(int(code % 3) - 1, int(code / 3) - 1);
++}
++
++// Local browser controller. The launcher owns the mapping for one game process.
++static void publishGameFrame(const char * name, SDL_Renderer * renderer, SDL_Window * window)
++{
++	namespace ipc = boost::interprocess;
++	static ipc::windows_shared_memory memory(ipc::open_only,name,ipc::read_write);
++	static ipc::mapped_region mapping(memory,ipc::read_write);
++	auto data=static_cast<unsigned char *>(mapping.get_address());
++	auto header=reinterpret_cast<volatile Uint32 *>(data);
++	const Uint32 pan = header[8];
++	if(pan != previewPanWord)
++	{
++		previewPanWord = pan;
++		previewPanTime = SDL_GetTicks();
++	}
++	static Uint32 last=0;
++	if(header[3]!=header[4])
++	{
++		const auto command=header[5];
++		SDL_Event ev{};
++		if(command==1 || command==2)
++		{
++			ev.type=SDL_MOUSEMOTION;
++			ev.motion.windowID=SDL_GetWindowID(window);
++			ev.motion.x=int(header[6]);
++			ev.motion.y=int(header[7]);
++			SDL_PushEvent(&ev);
++			ev={};
++			ev.type=SDL_MOUSEBUTTONDOWN;
++			ev.button.windowID=SDL_GetWindowID(window);
++			ev.button.button=command==1?SDL_BUTTON_LEFT:SDL_BUTTON_RIGHT;
++			ev.button.which=header[9] & 7u;
++			ev.button.clicks=1;
++			ev.button.state=SDL_PRESSED;
++			ev.button.x=int(header[6]);
++			ev.button.y=int(header[7]);
++			SDL_PushEvent(&ev);
++			ev.type=SDL_MOUSEBUTTONUP;
++			ev.button.state=SDL_RELEASED;
++			SDL_PushEvent(&ev);
++		}
++		else if(command==3)
++		{
++			ev.type=SDL_KEYDOWN;
++			ev.key.windowID=SDL_GetWindowID(window);
++			ev.key.keysym.sym=static_cast<SDL_Keycode>(header[6]);
++			ev.key.keysym.scancode=SDL_GetScancodeFromKey(ev.key.keysym.sym);
++			ev.key.state=SDL_PRESSED;
++			SDL_PushEvent(&ev);
++			ev.type=SDL_KEYUP;
++			ev.key.state=SDL_RELEASED;
++			SDL_PushEvent(&ev);
++		}
++		header[4]=header[3];
++	}
++	auto now=SDL_GetTicks();
++	if(now-last<90) return;
++	last=now;
++	int w=0,h=0;
++	if(SDL_GetRendererOutputSize(renderer,&w,&h)!=0 || w<=0 || h<=0 || 64+size_t(w)*h*3>mapping.get_size()) return;
++	auto seq=header[0];
++	header[0]=seq+1;
++	if(SDL_RenderReadPixels(renderer,nullptr,SDL_PIXELFORMAT_RGB24,data+64,w*3)==0)
++	{
++		header[1]=w;
++		header[2]=h;
++	}
++	header[0]=seq+2;
++}
++#endif
+ 
+ // TODO: should be made into a private members of ScreenHandler
+ SDL_Renderer * mainRenderer = nullptr;
+@@ -545,7 +631,11 @@ void ScreenHandler::validateSettings()
+ 
+ 		if (SDL_GetDesktopDisplayMode(displayIndex, &mode) == 0)
+ 		{
+-			if(resolution.x > mode.w || resolution.y > mode.h)
++			// SDL's headless display reports 1024x768. Its software window can
++			// render a wider game frame without resizing a physical desktop.
++			const bool virtualFrame = std::getenv("HEROES_FRAME") && SDL_GetCurrentVideoDriver()
++				&& std::string(SDL_GetCurrentVideoDriver()) == "dummy";
++			if(!virtualFrame && (resolution.x > mode.w || resolution.y > mode.h))
+ 			{
+ 				Settings writer = settings.write["video"]["resolution"];
+ 				writer["width"].Float() = mode.w;
+@@ -681,6 +771,10 @@ void ScreenHandler::presentScreenTexture()
+ 	SDL_RenderClear(mainRenderer);
+ 	SDL_RenderCopy(mainRenderer, screenTexture, nullptr, nullptr);
+ 	ENGINE->cursor().render();
++#ifdef VCMI_WINDOWS
++	if(const auto * name=std::getenv("HEROES_FRAME"))
++		publishGameFrame(name,mainRenderer,mainWindow);
++#endif
+ 	SDL_RenderPresent(mainRenderer);
+ }
+ 
+diff --git a/client/widgets/CGarrisonInt.cpp b/client/widgets/CGarrisonInt.cpp
+index 3985066..b36424f 100644
+--- a/client/widgets/CGarrisonInt.cpp
++++ b/client/widgets/CGarrisonInt.cpp
+@@ -514,9 +514,10 @@ void CGarrisonSlot::splitIntoParts(EGarrisonType type, int amount)
+ 
+ bool CGarrisonSlot::handleSplittingShortcuts()
+ {
+-	const bool isAlt = ENGINE->isKeyboardAltDown();
+-	const bool isLShift = ENGINE->isKeyboardShiftDown();
+-	const bool isLCtrl = ENGINE->isKeyboardCmdDown();
++	extern thread_local unsigned previewStackModifiers;
++	const bool isAlt = ENGINE->isKeyboardAltDown() || (previewStackModifiers & 2u);
++	const bool isLShift = ENGINE->isKeyboardShiftDown() || (previewStackModifiers & 4u);
++	const bool isLCtrl = ENGINE->isKeyboardCmdDown() || (previewStackModifiers & 1u);
+ 
+ 	if(!isAlt && !isLShift && !isLCtrl)
+ 		return false; // This is only case when return false
+diff --git a/client/windows/CCastleInterface.cpp b/client/windows/CCastleInterface.cpp
+index 32998c8..4bd0252 100644
+--- a/client/windows/CCastleInterface.cpp
++++ b/client/windows/CCastleInterface.cpp
+@@ -1719,6 +1719,16 @@ void CCastleInterface::keyPressed(EShortcut key)
+ 	case EShortcut::TOWN_SWAP_ARMIES:
+ 		heroes->swapArmies();
+ 		break;
++	case EShortcut::EXCHANGE_ARMY_SWAP:
++		if(std::getenv("HEROES_SESSION") && town->getGarrisonHero() && town->getVisitingHero())
++		{
++			const auto * upper = town->getGarrisonHero();
++			const auto * lower = town->getVisitingHero();
++			const auto player = GAME->interface()->cb->getPlayerID();
++			if(upper->tempOwner == player && lower->tempOwner == player)
++				CExchangeController(upper->id, lower->id).swapArmy();
++		}
++		break;
+ 	case EShortcut::TOWN_OPEN_TAVERN:
+ 		if(town->hasBuilt(BuildingID::TAVERN))
+ 			GAME->interface()->showTavernWindow(town, nullptr, QueryID::NONE);
+diff --git a/client/windows/CExchangeWindow.cpp b/client/windows/CExchangeWindow.cpp
+index 183a902..32c73f4 100644
+--- a/client/windows/CExchangeWindow.cpp
++++ b/client/windows/CExchangeWindow.cpp
+@@ -48,6 +48,7 @@ CExchangeWindow::CExchangeWindow(ObjectInstanceID hero1, ObjectInstanceID hero2,
+ 	controller(hero1, hero2)
+ {
+ 	const bool qeLayout = isQuickExchangeLayoutAvailable();
++	const bool localHD = qeLayout && std::getenv("HEROES_LOCAL_HD");
+ 
+ 	OBJECT_CONSTRUCTION;
+ 	addUsedEvents(KEYBOARD);
+@@ -166,16 +167,33 @@ CExchangeWindow::CExchangeWindow(ObjectInstanceID hero1, ObjectInstanceID hero2,
+ 	questlogButton[0] = std::make_shared<CButton>(Point( qeLayout ? 8 : 10, qeLayout ? 39 : 44), AnimationPath::builtin("hsbtns4.def"), CButton::tooltip(LIBRARY->generaltexth->heroscrn[0]), std::bind(&CExchangeWindow::questLogShortcut, this));
+ 	questlogButton[1] = std::make_shared<CButton>(Point(740, qeLayout ? 39 : 44), AnimationPath::builtin("hsbtns4.def"), CButton::tooltip(LIBRARY->generaltexth->heroscrn[0]), std::bind(&CExchangeWindow::questLogShortcut, this));
+ 
+-	Rect barRect(5, 578, 725, 18);
++	const bool armyBar = !qeLayout && std::getenv("HEROES_SESSION");
++	Rect barRect(5, 578, armyBar ? 310 : 725, 18);
+ 	statusbar = CGStatusBar::create(std::make_shared<CPicture>(background->getSurface(), barRect, 5, 578));
+ 
+ 	//garrison interface
+ 
+ 	garr = std::make_shared<CGarrisonInt>(Point(69, qeLayout ? 120 : 131), 4, Point(418,0), heroInst[0], heroInst[1], true, true);
+ 	auto splitButtonCallback = [&](){ garr->splitClick(); };
+-	garr->addSplitBtn(std::make_shared<CButton>( Point( 10, qeLayout ? 122 : 132), AnimationPath::builtin("TSBTNS.DEF"), CButton::tooltip(LIBRARY->generaltexth->tcommands[3]), splitButtonCallback, EShortcut::HERO_ARMY_SPLIT));
+-	garr->addSplitBtn(std::make_shared<CButton>( Point(744, qeLayout ? 122 : 132), AnimationPath::builtin("TSBTNS.DEF"), CButton::tooltip(LIBRARY->generaltexth->tcommands[3]), splitButtonCallback, EShortcut::HERO_ARMY_SPLIT));
++	auto splitSprite = AnimationPath::builtin(localHD ? "quick-exchange/split.DEF" : "TSBTNS.DEF");
++	garr->addSplitBtn(std::make_shared<CButton>( Point(localHD ? 7 : 10, localHD ? 118 : qeLayout ? 122 : 132), splitSprite, CButton::tooltip(LIBRARY->generaltexth->tcommands[3]), splitButtonCallback, EShortcut::HERO_ARMY_SPLIT));
++	garr->addSplitBtn(std::make_shared<CButton>( Point(localHD ? 740 : 744, localHD ? 118 : qeLayout ? 122 : 132), splitSprite, CButton::tooltip(LIBRARY->generaltexth->tcommands[3]), splitButtonCallback, EShortcut::HERO_ARMY_SPLIT));
+ 
++	if(armyBar)
++	{
++		const auto player = GAME->interface()->cb->getPlayerID();
++		const bool bothOwned = heroInst[0]->tempOwner == player && heroInst[1]->tempOwner == player;
++		auto addArmyButton = [bothOwned](int x, const std::string & label, const std::function<void()> & action)
++		{
++			auto button = std::make_shared<CButton>(Point(x, 571), AnimationPath::builtin("GSPBUT2"), CButton::tooltip(label), action);
++			button->setTextOverlay(label, EFonts::FONT_SMALL, Colors::YELLOW);
++			button->block(!bothOwned);
++			return button;
++		};
++		buttonMoveUnitsFromRightToLeft = addArmyButton(318, "<- Move army", [this](){ moveUnitsShortcut(false); });
++		exchangeUnitsButton = addArmyButton(455, "Swap armies", [this](){ controller.swapArmy(); });
++		buttonMoveUnitsFromLeftToRight = addArmyButton(592, "Move army ->", [this](){ moveUnitsShortcut(true); });
++	}
+ 	if(qeLayout)
+ 	{
+ 		buttonMoveUnitsFromLeftToRight = std::make_shared<CButton>(
+@@ -214,18 +232,21 @@ CExchangeWindow::CExchangeWindow(ObjectInstanceID hero1, ObjectInstanceID hero2,
+ 
+ 		backpackButtonLeft = std::make_shared<CButton>(
+ 			Point(325, 518),
+-			AnimationPath::builtin("heroBackpack"),
++			AnimationPath::builtin(localHD ? "quick-exchange/pack.DEF" : "heroBackpack"),
+ 			CButton::tooltipLocalized("vcmi.heroWindow.openBackpack"),
+ 			[this](){ this->backpackShortcut(true); });
+ 
+ 		backpackButtonRight = std::make_shared<CButton>(
+ 			Point(419, 518),
+-			AnimationPath::builtin("heroBackpack"),
++			AnimationPath::builtin(localHD ? "quick-exchange/pack.DEF" : "heroBackpack"),
+ 			CButton::tooltipLocalized("vcmi.heroWindow.openBackpack"),
+ 			[this](){ this->backpackShortcut(false); });
+ 
+-		backpackButtonLeft->setOverlay(std::make_shared<CPicture>(ImagePath::builtin("heroWindow/backpackButtonIcon")));
+-		backpackButtonRight->setOverlay(std::make_shared<CPicture>(ImagePath::builtin("heroWindow/backpackButtonIcon")));
++		if(!localHD)
++		{
++			backpackButtonLeft->setOverlay(std::make_shared<CPicture>(ImagePath::builtin("heroWindow/backpackButtonIcon")));
++			backpackButtonRight->setOverlay(std::make_shared<CPicture>(ImagePath::builtin("heroWindow/backpackButtonIcon")));
++		}
+ 
+ 		auto leftHeroBlock = heroInst[0]->tempOwner != GAME->interface()->cb->getPlayerID();
+ 		auto rightHeroBlock = heroInst[1]->tempOwner != GAME->interface()->cb->getPlayerID();
+diff --git a/clientapp/CMakeLists.txt b/clientapp/CMakeLists.txt
+index 61caed1..5d57192 100644
+--- a/clientapp/CMakeLists.txt
++++ b/clientapp/CMakeLists.txt
+@@ -60,6 +60,9 @@ if(WIN32)
+ 			PROJECT_LABEL "VCMI_client"
+ 	)
+ 	set_property(DIRECTORY ${CMAKE_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT vcmiclient)
++	if(HEROES_ASYNC_HD)
++		set_target_properties(vcmiclient PROPERTIES OUTPUT_NAME "HeroesAsyncDisplay")
++	endif()
+ 	if(NOT ENABLE_DEBUG_CONSOLE)
+ 		set_target_properties(vcmiclient PROPERTIES WIN32_EXECUTABLE)
+ 		target_link_libraries(vcmiclient SDL2::SDL2main)
+diff --git a/clientapp/EntryPoint.cpp b/clientapp/EntryPoint.cpp
+index 6adc6de..3d124b2 100644
+--- a/clientapp/EntryPoint.cpp
++++ b/clientapp/EntryPoint.cpp
+@@ -22,6 +22,7 @@
+ #include "../client/gui/CursorHandler.h"
+ #include "../client/gui/WindowHandler.h"
+ #include "../client/mainmenu/CMainMenu.h"
++#include "../client/mainmenu/CHighScoreScreen.h"
+ #include "../client/render/Graphics.h"
+ #include "../client/render/IRenderHandler.h"
+ #include "../client/windows/CMessage.h"
+@@ -352,7 +353,39 @@ int main(int argc, char * argv[])
+ 		session["oneGoodAI"].Bool() = vm.count("oneGoodAI");
+ 		session["aiSolo"].Bool() = false;
+ 	
+-		if(vm.count("testmap"))
++		if(const char * result = std::getenv("HEROES_END_SCREEN"))
++		{
++			std::istringstream input(result);
++			bool won = false;
++			HighScoreParameter score{};
++			if(!(input >> won >> score.day >> score.difficulty >> score.townAmount >> score.usedCheat >> score.hasGrail >> score.allEnemiesDefeated)
++				|| score.difficulty < 0 || score.difficulty > 4 || score.day < 1 || score.townAmount < 0)
++				throw std::runtime_error("Invalid match summary");
++			HighScoreCalculation calculation;
++			calculation.parameters.push_back(score);
++			GAME->mainmenu()->makeActiveInterface();
++			ENGINE->windows().createAndPushWindow<CHighScoreInputScreen>(won, calculation, StatisticDataSet{});
++			logGlobal->info("ASYNC PRESENTED %d", int(won));
++		}
++		else if(std::getenv("HEROES_PICKER"))
++		{
++			GAME->mainmenu()->makeActiveInterface();
++			// The online roster is independent of the local hotseat connection count.
++			// Two local names keep the native compatibility filter open to two-seat maps.
++			if(std::getenv("HEROES_DESKTOP_PICKER"))
++				CMainMenu::openLobby(ESelectionScreen::newGame, true, {"Red", "Blue"}, ELoadMode::MULTI, false, true);
++			else
++				CMainMenu::openLobby(ESelectionScreen::newGame, true, {"Red", "Blue", "Purple"}, ELoadMode::MULTI, false, true);
++		}
++		else if(const char * match = std::getenv("HEROES_SESSION"))
++		{
++			GAME->server().debugStartTest(match, std::getenv("HEROES_RESUME") != nullptr);
++		}
++		else if(const char * phase = std::getenv("HA_MAP"))
++		{
++			GAME->server().debugStartTest(phase, std::getenv("HA_LOAD") != nullptr);
++		}
++		else if(vm.count("testmap"))
+ 		{
+ 			session["testmap"].String() = vm["testmap"].as<std::string>();
+ 			session["onlyai"].Bool() = true;
+diff --git a/lib/VCMIDirs.cpp b/lib/VCMIDirs.cpp
+index d80e3b9..255c992 100644
+--- a/lib/VCMIDirs.cpp
++++ b/lib/VCMIDirs.cpp
+@@ -117,7 +117,7 @@ VCMIDirsWIN32::VCMIDirsWIN32()
+ 	if (!bfs::exists(configPath))
+ 		return;
+ 
+-	std::ifstream in(configPath.wstring(), std::ios::binary);
++	std::ifstream in(configPath.c_str(), std::ios::binary);
+ 	if (!in)
+ 		return;
+ 
+@@ -173,6 +173,8 @@ bfs::path VCMIDirsWIN32::getDefaultUserDataPath() const
+ 
+ bfs::path VCMIDirsWIN32::userDataPath() const
+ {
++	if(const auto * isolated = _wgetenv(L"HEROES_PROFILE"))
++		return bfs::path(isolated);
+ 	return getPathFromConfigOrDefault("userDataPath", [this] { return getDefaultUserDataPath(); });
+ }
+ 
+@@ -308,6 +310,9 @@ void VCMIDirsOSX::init()
+ {
+ 	// Call base (init dirs)
+ 	IVCMIDirsUNIX::init();
++	// A disposable turn profile must never migrate the player's stock VCMI data.
++	if(const auto * profile = std::getenv("HEROES_PROFILE"); profile && *profile == '/')
++		return;
+ 
+ 	auto moveDirIfExists = [](const bfs::path& from, const bfs::path& to)
+ 	{
+@@ -348,6 +353,8 @@ void VCMIDirsOSX::init()
+ 
+ bfs::path VCMIDirsOSX::userDataPath() const
+ {
++	if(const auto * profile = std::getenv("HEROES_PROFILE"); profile && *profile == '/')
++		return bfs::path(profile);
+ 	// This is Cocoa code that should be normally used to get path to Application Support folder but can't use it here for now...
+ 	// NSArray* urls = [[NSFileManager defaultManager] URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask];
+ 	// UserPath = path([urls[0] path] + "/vcmi").string();
+@@ -363,6 +370,8 @@ bfs::path VCMIDirsOSX::userCachePath() const { return userDataPath(); }
+ 
+ bfs::path VCMIDirsOSX::userLogsPath() const
+ {
++	if(const auto * profile = std::getenv("HEROES_PROFILE"); profile && *profile == '/')
++		return userDataPath() / "logs";
+ 	// TODO: use proper objc code from Foundation framework
+ 	if(const auto homeDir = std::getenv("HOME"))
+ 		return bfs::path{homeDir} / "Library" / "Logs" / "vcmi";
+diff --git a/server/CGameHandler.cpp b/server/CGameHandler.cpp
+index ca0afc7..793f8f2 100644
+--- a/server/CGameHandler.cpp
++++ b/server/CGameHandler.cpp
+@@ -3721,6 +3721,11 @@ void CGameHandler::checkVictoryLossConditionsForPlayer(PlayerColor player)
+ 				}
+ 			}
+ 
++			if(std::getenv("HEROES_ARCHIVE"))
++			{
++				save("Saves/Final", PlayerColor::NEUTRAL);
++				logGlobal->info("ASYNC ARCHIVE CLOSED");
++			}
+ 			if(p->human)
+ 			{
+ 				gameServer().setState(EServerState::SHUTDOWN);
+@@ -3728,6 +3733,15 @@ void CGameHandler::checkVictoryLossConditionsForPlayer(PlayerColor player)
+ 		}
+ 		else
+ 		{
++			// There is no next human turn after a solo loss. Archive the
++			// eliminated player's state before the AI can continue alone.
++			if(p->human && std::getenv("HEROES_SOLO") && std::getenv("HEROES_ARCHIVE"))
++			{
++				save("Saves/Final", PlayerColor::NEUTRAL);
++				logGlobal->info("ASYNC SOLO DEFEAT CLOSED %d", player.getNum());
++				gameServer().setState(EServerState::SHUTDOWN);
++				return;
++			}
+ 			//copy heroes vector to avoid iterator invalidation as removal change PlayerState
+ 			auto hlp = p->getHeroes();
+ 			for (const auto * h : hlp) //eliminate heroes
+diff --git a/server/CVCMIServer.cpp b/server/CVCMIServer.cpp
+index 682709c..6296487 100644
+--- a/server/CVCMIServer.cpp
++++ b/server/CVCMIServer.cpp
+@@ -357,6 +357,11 @@ bool CVCMIServer::prepareToStartGame()
+ 		if (!info.isControlledByHuman())
+ 			continue;
+ 		const auto * ps = newGH->gameInfo().getPlayerState(color, false);
++		// Async saves retain the original roster. Eliminated seats never receive turns.
++		if(std::getenv("HEROES_SESSION") && std::getenv("HEROES_RESUME") && ps &&
++			ps->status == EPlayerStatus::LOSER && std::getenv("HEROES_SEAT") &&
++			color.getNum() != std::atoi(std::getenv("HEROES_SEAT")))
++			continue;
+ 		if (!ps || ps->checkVanquished())
+ 		{
+ 			logGlobal->error("Human player %s has no heroes and no towns! Aborting game start!", color.toString());
+@@ -596,6 +601,14 @@ void CVCMIServer::updateStartInfoOnMapChange(std::shared_ptr<CMapInfo> mapInfo,
+ 	if(!mi)
+ 		return;
+ 
++	if(std::getenv("HEROES_DESKTOP_PICKER") && mi->mapHeader)
++	{
++		// The online roster accepts the 16 standard heroes per classic faction.
++		// Filter this temporary lobby copy for both the gallery and arrow controls.
++		auto & allowed = mi->mapHeader->allowedHeroes;
++		allowed.erase(allowed.lower_bound(HeroTypeID(9 * 16)), allowed.end());
++	}
++
+ 	auto namesIt = playerNames.cbegin();
+ 	si->playerInfos.clear();
+ 	if(mi->scenarioOptionsOfSave)
+@@ -632,7 +645,9 @@ void CVCMIServer::updateStartInfoOnMapChange(std::shared_ptr<CMapInfo> mapInfo,
+ 
+ 			PlayerSettings & pset = si->playerInfos[PlayerColor(i)];
+ 			pset.color = PlayerColor(i);
+-			if(pinfo.canHumanPlay && namesIt != playerNames.cend())
++			const auto * roster = std::getenv("HEROES_HUMANS");
++			const bool selected = !std::getenv("HEROES_SESSION") || !roster || (std::atoi(roster) & (1 << i));
++			if(selected && pinfo.canHumanPlay && namesIt != playerNames.cend())
+ 			{
+ 				setPlayerConnectedId(pset, namesIt++->first);
+ 			}
+diff --git a/server/NetPacksServer.cpp b/server/NetPacksServer.cpp
+index cb7760a..dfc45b0 100644
+--- a/server/NetPacksServer.cpp
++++ b/server/NetPacksServer.cpp
+@@ -427,6 +427,20 @@ void ApplyGhNetPackVisitor::visitAdvInterfaceReady(AdvInterfaceReady &pack)
+ 	gh.throwIfWrongPlayer(connection, &pack);
+ 
+ 	gh.onAdvInterfaceReady(pack.player);
++	if(std::getenv("HA_DUEL"))
++	{
++		static std::set<PlayerColor> ready;
++		if(ready.insert(pack.player).second && ready.size() == 4)
++		{
++			auto a = gh.gameInfo().getPlayerState(PlayerColor(0));
++			auto b = gh.gameInfo().getPlayerState(PlayerColor(1));
++			if(a->isHuman() && b->isHuman() && !a->getHeroes().empty() && !b->getHeroes().empty())
++			{
++				logGlobal->info("HA diagnostic battle red vs blue after ready");
++				gh.startBattle(a->getHeroes().front(), b->getHeroes().front());
++			}
++		}
++	}
+ 
+ 	result = true;
+ }
+diff --git a/server/processors/TurnOrderProcessor.cpp b/server/processors/TurnOrderProcessor.cpp
+index 8109275..045a3a7 100644
+--- a/server/processors/TurnOrderProcessor.cpp
++++ b/server/processors/TurnOrderProcessor.cpp
+@@ -285,6 +285,24 @@ void TurnOrderProcessor::doStartPlayerTurn(PlayerColor which)
+ 	awaitingPlayers.erase(which);
+ 
+ 	PlayerStartsTurn pst;
++	if(std::getenv("HA_MAP"))
++	{
++		std::ostringstream out;
++		out << "HA STATE seat=" << which.getNum() << " day=" << gameHandler->gameInfo().getDate(Date::DAY);
++		for(const auto & entry : gameHandler->gameInfo().getStartInfo()->playerInfos)
++		{
++			auto p = gameHandler->gameInfo().getPlayerState(entry.first);
++			out << " p" << entry.first.getNum() << "H" << p->isHuman() << " res";
++			for(int i=0;i<7;++i) out << "," << p->getResourceAmount(i);
++			for(auto h : p->getHeroes())
++			{
++				auto pos = h->visitablePos();
++				out << " hero" << h->id.getNum() << "@" << pos.x << "," << pos.y << "," << pos.z << " mp" << h->movementPointsRemaining() << " army";
++				for(int i=0;i<7;++i) out << "," << h->getStackCount(SlotID(i));
++			}
++		}
++		logGlobal->info("%s", out.str());
++	}
+ 	pst.player = which;
+ 
+ 	bool timersActive = gameHandler->gameInfo().getStartInfo()->turnTimerInfo.isEnabled();
+diff --git a/vcmiqt/CMakeLists.txt b/vcmiqt/CMakeLists.txt
+index 38f1d01..5e3add3 100644
+--- a/vcmiqt/CMakeLists.txt
++++ b/vcmiqt/CMakeLists.txt
+@@ -17,9 +17,10 @@ set(vcmiqt_HEADERS
+ 
+ assign_source_group(${vcmiqt_SRCS} ${vcmiqt_HEADERS})
+ 
+-if(ENABLE_SINGLE_APP_BUILD OR ENABLE_STATIC_LIBS OR NOT (ENABLE_EDITOR AND ENABLE_LAUNCHER))
++get_target_property(vcmi_qt_core_type Qt${QT_VERSION_MAJOR}::Core TYPE)
++if(ENABLE_SINGLE_APP_BUILD OR ENABLE_STATIC_LIBS OR NOT (ENABLE_EDITOR AND ENABLE_LAUNCHER) OR (MINGW AND vcmi_qt_core_type STREQUAL "STATIC_LIBRARY"))
+ 	add_library(vcmiqt STATIC ${vcmiqt_SRCS} ${vcmiqt_HEADERS})
+-	target_compile_definitions(vcmiqt PRIVATE VCMIQT_STATIC)
++	target_compile_definitions(vcmiqt PUBLIC VCMIQT_STATIC)
+ 	set(TARGET_IS_SHARED OFF)
+ else()
+ 	add_library(vcmiqt SHARED ${vcmiqt_SRCS} ${vcmiqt_HEADERS})

@@ -1,0 +1,23 @@
+{
+  "installer": "39023e54007848fe09fe218da5bf79967976d69e6e87ea459a6654d411e04143",
+  "revisions": {
+    ".": "6901839ae9760dfcd1d5ff2c4aa4ef6968fee752",
+    "AI/FuzzyLite": "13b3122f5c353c0389ed4e66041d548c44ec9df6",
+    "client/lib/discord-presence": "52501e140db1c18d9da37dff9a9529bc4a9943c2",
+    "launcher/lib/innoextract": "96e9566a35fb51ebf13ffbdadfd49a93c1ae5c1a"
+  },
+  "binaries": {
+    "AI/BattleAI.dll": "a6f03aa9dc2a7127739819fd0cd299855cfecce5362ce00c9a7f9c140a587ebc",
+    "AI/EmptyAI.dll": "6d8eef571f641bc34928bd78aaa23e1111d4237040f4438eacff22e89fd63262",
+    "AI/Nullkiller.dll": "415aa9f6064ea77df47617a25a27d0e392b0bb64f08ebee526f2b61b290afb00",
+    "AI/Nullkiller2.dll": "802d83a8aa6766d057362d4f808c0edf8874d3d11e879d29fb5e3c60485e3169",
+    "AI/StupidAI.dll": "b144a9982736e52d30c61587a6138304b1810ab4d21afc0a8f06677020c335b4",
+    "HeroesAsyncDisplay.exe": "4266838833b235a10c2a950ef332dc9e797c9c7516a9394d20211a13def23470",
+    "HeroesAsyncRoster.exe": "fb7fd593871edc42284922201178443a68974f6c0f98fbba9b553567d6bd3b02",
+    "HeroesAsyncTurns.exe": "31cae38964bd665dc1d7b9467e578571ebf78ac6e211d817919c61b17c843151",
+    "VCMI_lib.dll": "a492eff6ec05d5cb6230040b0d0388300362611d1961e1e3bdea97cc1443fea7",
+    "VCMI_launcher.exe": "e96f27c6864ea18c2bc2ceada17138c0a44c9b2467df57cf3d8efc7e29ee2414",
+    "HeroesAsyncPicker.exe": "990bdbf5331ba76e7bdb3885261e6cda2014a29304b6662e7071b632ae29cdc1",
+    "HeroesAsyncVCMI.exe": "eec82d896374af610f10e08eb49f83531e65c937b3c7c99b5d8851fe2e65b77a"
+  }
+}

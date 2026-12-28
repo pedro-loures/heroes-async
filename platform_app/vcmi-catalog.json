@@ -1,0 +1,872 @@
+{
+  "a-song-of-ice-and-fire": {
+    "downloadSize": 10.694,
+    "modType": "Maps",
+    "name": "A Song of Ice & Fire",
+    "version": "1.01"
+  },
+  "ab-bad-ending-assets": {
+    "downloadSize": 16.44,
+    "modType": "Expansion",
+    "name": "Antagarich Burning",
+    "version": "1.3.7"
+  },
+  "ab-bad-ending-maps": {
+    "downloadSize": 1.34,
+    "modType": "Expansion",
+    "name": "Antagarich Burning - maps",
+    "version": "1.6"
+  },
+  "abyss-town": {
+    "downloadSize": 32.76,
+    "modType": "Town",
+    "name": "Abyss town",
+    "version": "1.23"
+  },
+  "addition-to-wog": {
+    "downloadSize": 0.283,
+    "modType": "Expansion",
+    "name": "Addition to The Wake of Gods",
+    "version": "1.0"
+  },
+  "adventure-spells-pack": {
+    "downloadSize": 5.29,
+    "modType": "Spells",
+    "name": "Adventure Map Spells",
+    "version": "1.5"
+  },
+  "ai testing maps": {
+    "downloadSize": 4.062,
+    "modType": "Test",
+    "name": "VCMI maps for AI testing",
+    "version": "1.0.1"
+  },
+  "ai trace": {
+    "downloadSize": 0.001,
+    "modType": "Test",
+    "name": "Adventure AI trace",
+    "version": "1.0"
+  },
+  "alternate-townscreens": {
+    "downloadSize": 58.39,
+    "modType": "Graphical",
+    "name": "Alternative town screens",
+    "version": "1.0.4"
+  },
+  "an-expansion": {
+    "downloadSize": 1.14,
+    "modType": "Expansion",
+    "name": "An's Expansion",
+    "version": "3.4.4"
+  },
+  "andruids-expansion": {
+    "downloadSize": 7.4,
+    "modType": "Expansion",
+    "name": "Andruids Expansion Mods",
+    "version": "0.9.7"
+  },
+  "andruids-spell-balance": {
+    "downloadSize": 0.812,
+    "modType": "Spells",
+    "name": "New Magic Balance",
+    "version": "1.3"
+  },
+  "ark-town": {
+    "downloadSize": 16.715,
+    "modType": "Town",
+    "name": "Ark-town",
+    "version": "1.0.6"
+  },
+  "asphalt-terrain": {
+    "downloadSize": 14.35,
+    "modType": "Objects",
+    "name": "Asphalt terrain",
+    "version": "1.3.6"
+  },
+  "asylum-town": {
+    "downloadSize": 26.4,
+    "modType": "Town",
+    "name": "Asylum Town",
+    "version": "2.18"
+  },
+  "belarusian-translation": {
+    "downloadSize": 7.65,
+    "modType": "Translation",
+    "name": "Belarusian translation",
+    "version": "1.0.1"
+  },
+  "blood-expansion": {
+    "downloadSize": 7.296,
+    "modType": "Expansion",
+    "name": "Blood Expansion",
+    "version": "1.2.0"
+  },
+  "boost-ai": {
+    "downloadSize": 0.01,
+    "modType": "AI",
+    "name": "Boost AI",
+    "version": "0.9"
+  },
+  "bulgarian-translation": {
+    "downloadSize": 7.6,
+    "modType": "Translation",
+    "name": "Bulgarian translation",
+    "version": "1.0.1"
+  },
+  "campaign-heroes": {
+    "downloadSize": 0.131,
+    "modType": "Heroes",
+    "name": "Campaign Heroes",
+    "version": "1.23"
+  },
+  "campaings-pack": {
+    "downloadSize": 11.223,
+    "modType": "Campaigns",
+    "name": "Campaigns pack",
+    "version": "1.0.2"
+  },
+  "cathedral-town": {
+    "downloadSize": 13.05,
+    "modType": "Town",
+    "name": "Cathedral Town",
+    "version": "1.3.7"
+  },
+  "cetatea-town": {
+    "downloadSize": 14.496,
+    "modType": "Town",
+    "name": "Cetatea",
+    "version": "2.26"
+  },
+  "cheat-mod": {
+    "downloadSize": 0.01,
+    "modType": "Mechanics",
+    "name": "Advantageous Game Options (former Cheat Collection)",
+    "version": "1.4"
+  },
+  "chinese-maps-collection": {
+    "downloadSize": 117.595,
+    "modType": "Maps",
+    "name": "Maps Collection",
+    "version": "1.0.0"
+  },
+  "chinese-translation": {
+    "downloadSize": 35.41,
+    "modType": "Translation",
+    "name": "Chinese translation",
+    "version": "1.0.5"
+  },
+  "chronicles-enhanced": {
+    "downloadSize": 7.361,
+    "modType": "Maps",
+    "name": "Heroes Chronicles Enhanced",
+    "version": "1.0.9"
+  },
+  "combine-grail": {
+    "downloadSize": 0.506,
+    "modType": "Artifacts",
+    "name": "Combine Grail",
+    "version": "1.9"
+  },
+  "courtyard": {
+    "downloadSize": 32.79,
+    "modType": "Town",
+    "name": "Courtyard town",
+    "version": "1.31"
+  },
+  "cradle-town": {
+    "downloadSize": 30.685,
+    "modType": "Town",
+    "name": "Cradle-town",
+    "version": "1.0.1"
+  },
+  "creatures-hidden-potential": {
+    "downloadSize": 3.52,
+    "modType": "Mechanics",
+    "name": "Creatures' Hidden Potential",
+    "version": "0.5.5"
+  },
+  "custom-templates": {
+    "downloadSize": 9.243,
+    "modType": "Templates",
+    "name": "Custom templates",
+    "version": "1.0.8"
+  },
+  "czech-map-pack": {
+    "downloadSize": 18.737,
+    "modType": "Maps",
+    "name": "Czech Map Pack",
+    "version": "1.0.5"
+  },
+  "czech-translation": {
+    "downloadSize": 55.72,
+    "modType": "Translation",
+    "name": "Czech translation",
+    "version": "1.1.6"
+  },
+  "death-valley-town": {
+    "downloadSize": 24.72,
+    "modType": "Town",
+    "name": "Death Valley",
+    "version": "1.60"
+  },
+  "demo-support": {
+    "downloadSize": 4.233,
+    "modType": "Other",
+    "name": "Heroes III Demo",
+    "version": "0.4"
+  },
+  "diverse-battlefields": {
+    "downloadSize": 269.52,
+    "modType": "Graphical",
+    "name": "Diverse Battlefields",
+    "version": "1.0.1"
+  },
+  "dutch-translation": {
+    "downloadSize": 10.78,
+    "modType": "Translation",
+    "name": "Dutch translation",
+    "version": "1.0.0"
+  },
+  "dydzios-map-pack": {
+    "downloadSize": 54.304,
+    "modType": "Maps",
+    "name": "Dydzio's Map Pack",
+    "version": "1.0.3"
+  },
+  "ensrick-portraits": {
+    "downloadSize": 113.07,
+    "modType": "Graphical",
+    "name": "Ensrick's Portrait Pack",
+    "version": "2.0"
+  },
+  "equal-stats": {
+    "downloadSize": 0.012,
+    "modType": "Creatures",
+    "name": "Equal Stats (Castlelizer)",
+    "version": "1.0"
+  },
+  "erathian-font": {
+    "downloadSize": 2.449,
+    "modType": "Graphical",
+    "name": "Erathian font [read description!]",
+    "version": "2.1.1"
+  },
+  "extreme-ai": {
+    "downloadSize": 0.004,
+    "modType": "AI",
+    "name": "Extreme AI",
+    "version": "1.0.5"
+  },
+  "factory-creatures": {
+    "downloadSize": 39.471,
+    "modType": "Town",
+    "name": "Factory HotA Creatures",
+    "version": "2.3.6"
+  },
+  "fairy-town": {
+    "downloadSize": 21.67,
+    "modType": "Town",
+    "name": "Fairy town",
+    "version": "2.77"
+  },
+  "farriery-town": {
+    "downloadSize": 34.284,
+    "modType": "Town",
+    "name": "Farriery",
+    "version": "2.1.4"
+  },
+  "filipino-translation": {
+    "downloadSize": 4.51,
+    "modType": "Translation",
+    "name": "Filipino translation",
+    "version": "1.0.0"
+  },
+  "finnish-translation": {
+    "downloadSize": 7.99,
+    "modType": "Translation",
+    "name": "Finnish translation",
+    "version": "1.0.3"
+  },
+  "forest-fort": {
+    "downloadSize": 14.756,
+    "modType": "Town",
+    "name": "Forest fort town",
+    "version": "1.01"
+  },
+  "forge": {
+    "downloadSize": 31.12,
+    "modType": "Town",
+    "name": "Forge town",
+    "version": "2.6.9"
+  },
+  "forge2k": {
+    "downloadSize": 21.81,
+    "modType": "Town",
+    "name": "Heavenly Forge 2000",
+    "version": "2.5.4"
+  },
+  "french-translation": {
+    "downloadSize": 51.16,
+    "modType": "Translation",
+    "name": "French translation",
+    "version": "1.0.4"
+  },
+  "fused-artifacts": {
+    "downloadSize": 0.93,
+    "modType": "Artifacts",
+    "name": "Fused Artifacts",
+    "version": "1.1.4"
+  },
+  "german-translation": {
+    "downloadSize": 107.43,
+    "modType": "Translation",
+    "name": "German translation",
+    "version": "2.1.11"
+  },
+  "graphics-balance-music": {
+    "downloadSize": 119.311,
+    "modType": "Other",
+    "name": "Fixes and Spices",
+    "version": "1.10"
+  },
+  "greek-translation": {
+    "downloadSize": 70.36,
+    "modType": "Translation",
+    "name": "Greek translation",
+    "version": "1.0.2"
+  },
+  "greenhouse-town": {
+    "downloadSize": 14.247,
+    "modType": "Town",
+    "name": "Greenhouse",
+    "version": "0.2.8"
+  },
+  "grove": {
+    "downloadSize": 20.029,
+    "modType": "Town",
+    "name": "Grove town (Trith edition)",
+    "version": "1.37"
+  },
+  "h3-campaigns-remade": {
+    "downloadSize": 5.915,
+    "modType": "Maps",
+    "name": "HoMM3 Campaigns remade",
+    "version": "1.0.0"
+  },
+  "h3-for-vcmi-englisation": {
+    "downloadSize": 32.24,
+    "modType": "Translation",
+    "name": "English translation",
+    "version": "1.3.5"
+  },
+  "h3-themes": {
+    "downloadSize": 405.41,
+    "modType": "Interface",
+    "name": "Main Menu Themes Pack",
+    "version": "2.2.1"
+  },
+  "h3evo": {
+    "downloadSize": 1,
+    "modType": "Expansion",
+    "name": "H3Evo",
+    "version": "0.0.18"
+  },
+  "h3landscape": {
+    "downloadSize": 35,
+    "modType": "Graphical",
+    "name": "H3Landscape",
+    "version": "0.0.4"
+  },
+  "haven-town": {
+    "downloadSize": 14.14,
+    "modType": "Town",
+    "name": "Haven",
+    "version": "1.56"
+  },
+  "hd-remastered": {
+    "downloadSize": 126.33,
+    "modType": "Graphical",
+    "name": "Heroes III HD Edition Remastered",
+    "version": "0.2"
+  },
+  "heroes-iii-orchestra": {
+    "downloadSize": 10.243,
+    "modType": "Music",
+    "name": "Heroes III Orchestra",
+    "version": "1.0.2"
+  },
+  "heroes-o-pedia": {
+    "downloadSize": 3.59,
+    "modType": "Interface",
+    "name": "Heroes-o-pedia",
+    "version": "1.04"
+  },
+  "heroes3-extended-soundtrack": {
+    "downloadSize": 249.239,
+    "modType": "Music",
+    "name": "Heroes 3 Extended Sountrack",
+    "version": "1.0.4"
+  },
+  "heroes3-new-design-portraits": {
+    "downloadSize": 66.16,
+    "modType": "Graphical",
+    "name": "Heroes III New Design Portraits",
+    "version": "2.0.0"
+  },
+  "hi-rez-menu": {
+    "downloadSize": 8.12,
+    "modType": "Interface",
+    "name": "High-res Menu",
+    "version": "1.12"
+  },
+  "highlands-town": {
+    "downloadSize": 24.35,
+    "modType": "Town",
+    "name": "Highlands Town",
+    "version": "3.04"
+  },
+  "hirki-plus-patch": {
+    "downloadSize": 59.61,
+    "modType": "Expansion",
+    "name": "Hirki Plus Patch (H.P.P.)",
+    "version": "1.4.0"
+  },
+  "hota": {
+    "downloadSize": 423.36,
+    "modType": "Expansion",
+    "name": "Horn of the Abyss",
+    "version": "1.8.005"
+  },
+  "hq-music": {
+    "downloadSize": 227.359,
+    "modType": "Music",
+    "name": "High-Quality Heroes Soundtrack",
+    "version": "1.0"
+  },
+  "hungarian-translation": {
+    "downloadSize": 17.54,
+    "modType": "Translation",
+    "name": "Hungarian translation",
+    "version": "1.0.2"
+  },
+  "immortal-cultivation-heroes": {
+    "downloadSize": 21.976,
+    "modType": "Heroes",
+    "name": "Immortal cultivation heroes",
+    "version": "1.1.4"
+  },
+  "italian-translation": {
+    "downloadSize": 31.77,
+    "modType": "Translation",
+    "name": "Italian translation",
+    "version": "1.0.5"
+  },
+  "japanese-translation": {
+    "downloadSize": 54.44,
+    "modType": "Translation",
+    "name": "Japanese translation",
+    "version": "1.1.0"
+  },
+  "kartenarchiv": {
+    "downloadSize": 71.573,
+    "modType": "Maps",
+    "name": "German Map Pack",
+    "version": "1.0.2"
+  },
+  "korean-translation": {
+    "downloadSize": 11.74,
+    "modType": "Translation",
+    "name": "Korean translation",
+    "version": "1.0.2"
+  },
+  "kremlin-town": {
+    "downloadSize": 28.306,
+    "modType": "Expansion",
+    "name": "Kremlin Expansion",
+    "version": "3.1.9"
+  },
+  "latvian-translation": {
+    "downloadSize": 8.46,
+    "modType": "Translation",
+    "name": "Latvian translation",
+    "version": "1.0.0"
+  },
+  "lotrd-townscreens": {
+    "downloadSize": 24.25,
+    "modType": "Graphical",
+    "name": "Improved towns screens",
+    "version": "1.2"
+  },
+  "luk3z-templates-pack": {
+    "downloadSize": 13.013,
+    "modType": "Templates",
+    "name": "Templates pack NT",
+    "version": "1.2"
+  },
+  "market-of-time": {
+    "downloadSize": 1.32,
+    "modType": "Objects",
+    "name": "Market of Time",
+    "version": "1.0.9"
+  },
+  "medusa-mod": {
+    "downloadSize": 20.027,
+    "modType": "Interface",
+    "name": "Medusas are the best girls",
+    "version": "1.6"
+  },
+  "mighty-heroes-iii": {
+    "downloadSize": 15.1,
+    "modType": "Maps",
+    "name": "Mighty Heroes III",
+    "version": "1.0.3"
+  },
+  "mmai": {
+    "downloadSize": 37.829,
+    "modType": "AI",
+    "name": "MMAI",
+    "version": "1.5"
+  },
+  "modder-tools-pack": {
+    "downloadSize": 86.749,
+    "modType": "Other",
+    "name": "Modders' Tool Pack",
+    "version": "1.3.0"
+  },
+  "moon-artifacts": {
+    "downloadSize": 2.392,
+    "modType": "Artifacts",
+    "name": "Moon Artifacts",
+    "version": "1.0.9"
+  },
+  "more-secondary": {
+    "downloadSize": 1.23,
+    "modType": "Mechanics",
+    "name": "More Secondary Skills",
+    "version": "1.1"
+  },
+  "morns-battlefields": {
+    "downloadSize": 23.788,
+    "modType": "Graphical",
+    "name": "Morn's Battlefields",
+    "version": "1.2"
+  },
+  "movement-arrows": {
+    "downloadSize": 0.1,
+    "modType": "Graphical",
+    "name": "Hero movement arrows",
+    "version": "1.0"
+  },
+  "neutral-heroes": {
+    "downloadSize": 2.615,
+    "modType": "Heroes",
+    "name": "Neutral Heroes",
+    "version": "1.18"
+  },
+  "nevermore-town": {
+    "downloadSize": 26.728,
+    "modType": "Town",
+    "name": "Nevermore-town",
+    "version": "1.1.1"
+  },
+  "new-interface-mod": {
+    "downloadSize": 38.27,
+    "modType": "Interface",
+    "name": "New-style Interface",
+    "version": "1.7.3"
+  },
+  "new-monsters-pack": {
+    "downloadSize": 211.46,
+    "modType": "Creatures",
+    "name": "New Monsters Pack",
+    "version": "1.4.9"
+  },
+  "new-old-heroes": {
+    "downloadSize": 6.31,
+    "modType": "Heroes",
+    "name": "New Old Heroes",
+    "version": "1.6.5"
+  },
+  "new-old-spells-plus": {
+    "downloadSize": 2.08,
+    "modType": "Spells",
+    "name": "Old New Spells",
+    "version": "1.0.8"
+  },
+  "new-pavilion": {
+    "downloadSize": 54.64,
+    "modType": "Town",
+    "name": "Pavilion",
+    "version": "2.9.96"
+  },
+  "new-sfx-sounds": {
+    "downloadSize": 68.948,
+    "modType": "Music",
+    "name": "New SFX Sounds for Heroes 3",
+    "version": "1.08"
+  },
+  "new-skills-pack": {
+    "downloadSize": 2.48,
+    "modType": "Skills",
+    "name": "New Skills Pack",
+    "version": "1.0.8"
+  },
+  "new-summon-spells": {
+    "downloadSize": 4.218,
+    "modType": "Spells",
+    "name": "New Summoning Spells",
+    "version": "1.11"
+  },
+  "newtown-terrains": {
+    "downloadSize": 54.03,
+    "modType": "Objects",
+    "name": "New terrains",
+    "version": "1.8.3"
+  },
+  "no-more-upg-prefixes_homm3": {
+    "downloadSize": 0.01,
+    "modType": "Translation",
+    "name": "No More Upg Prefixes",
+    "version": "2.1"
+  },
+  "norwegian-translation": {
+    "downloadSize": 5,
+    "modType": "Translation",
+    "name": "Norwegian translation",
+    "version": "1.0.0"
+  },
+  "object-pack": {
+    "downloadSize": 6.407,
+    "modType": "Objects",
+    "name": "New objects pack",
+    "version": "1.1.2"
+  },
+  "overall-ai-bonus": {
+    "downloadSize": 0.063,
+    "modType": "AI",
+    "name": "Overall AI Bonuses",
+    "version": "1.0"
+  },
+  "pah3-singleplayer-tournament": {
+    "downloadSize": 2.313,
+    "modType": "Other",
+    "name": "PAH3 Singleplayer Tournament",
+    "version": "20.7"
+  },
+  "phoenix-as-a-dream": {
+    "downloadSize": 7.81,
+    "modType": "Heroes",
+    "name": "Phoenix as a dream",
+    "version": "1.1.8"
+  },
+  "polish-translation": {
+    "downloadSize": 182.68,
+    "modType": "Translation",
+    "name": "Polish translation",
+    "version": "1.0.8"
+  },
+  "portraits-packs": {
+    "downloadSize": 26.287,
+    "modType": "Graphical",
+    "name": "Portraits Packs",
+    "version": "1.4"
+  },
+  "portuguese-translation": {
+    "downloadSize": 11.52,
+    "modType": "Translation",
+    "name": "Portuguese (brazilian) translation",
+    "version": "1.0.6"
+  },
+  "preserve-town": {
+    "downloadSize": 21.45,
+    "modType": "Town",
+    "name": "Preserve",
+    "version": "1.6.6"
+  },
+  "refugee-town": {
+    "downloadSize": 34.72,
+    "modType": "Town",
+    "name": "Refugee Town (Refuge)",
+    "version": "1.29"
+  },
+  "reinforcements-spell": {
+    "downloadSize": 0.61,
+    "modType": "Spells",
+    "name": "Reinforcements",
+    "version": "1.2"
+  },
+  "retreat-town": {
+    "downloadSize": 19.002,
+    "modType": "Town",
+    "name": "Retreat",
+    "version": "0.9.0"
+  },
+  "romanian-translation": {
+    "downloadSize": 6.51,
+    "modType": "Translation",
+    "name": "Romanian translation",
+    "version": "1.0.7"
+  },
+  "ruins-town": {
+    "downloadSize": 19.21,
+    "modType": "Town",
+    "name": "Ruins",
+    "version": "2.0.35"
+  },
+  "russian-translation": {
+    "downloadSize": 57.5,
+    "modType": "Translation",
+    "name": "Russian translation",
+    "version": "1.3.9"
+  },
+  "serbian-translation": {
+    "downloadSize": 5.9,
+    "modType": "Translation",
+    "name": "Serbian translation",
+    "version": "1.0.0"
+  },
+  "shadowless-chinese-font": {
+    "downloadSize": 12.971,
+    "modType": "Graphical",
+    "name": "Shadowless Chinese Fonts (Noto Sans CJK SC)",
+    "version": "1.0.0"
+  },
+  "silver-spoon": {
+    "downloadSize": 1.654,
+    "modType": "Mechanics",
+    "name": "Silver Spoon",
+    "version": "1.2.0"
+  },
+  "small-era-mods": {
+    "downloadSize": 32.02,
+    "modType": "Graphical",
+    "name": "Small ERA II mods",
+    "version": "1.7"
+  },
+  "spanish-translation": {
+    "downloadSize": 79.36,
+    "modType": "Translation",
+    "name": "Spanish translation",
+    "version": "1.0.2"
+  },
+  "swedish-translation": {
+    "downloadSize": 22.95,
+    "modType": "Translation",
+    "name": "Swedish translation",
+    "version": "1.0.5"
+  },
+  "tarnum": {
+    "downloadSize": 6.668,
+    "modType": "Heroes",
+    "name": "Tarnum is back!",
+    "version": "1.3.0"
+  },
+  "tartarus-town": {
+    "downloadSize": 20.57,
+    "modType": "Town",
+    "name": "Tartarus",
+    "version": "2.12"
+  },
+  "tavern-invite": {
+    "downloadSize": 0.001,
+    "modType": "Mechanics",
+    "name": "Invite hero",
+    "version": "1.0.1"
+  },
+  "tears-of-ashan": {
+    "downloadSize": 136.02,
+    "modType": "Expansion",
+    "name": "Tears of Ashan",
+    "version": "1.7.12"
+  },
+  "the-great-expansion": {
+    "downloadSize": 35.55,
+    "modType": "Expansion",
+    "name": "The Great Expansion",
+    "version": "0.5.0"
+  },
+  "the-lost-tales": {
+    "downloadSize": 97.26,
+    "modType": "Expansion",
+    "name": "the lost tales",
+    "version": "1.0.4"
+  },
+  "third-upgrades": {
+    "downloadSize": 74.657,
+    "modType": "Expansion",
+    "name": "Wrath of the Creators",
+    "version": "1.1.12"
+  },
+  "tides-of-war": {
+    "downloadSize": 26.65,
+    "modType": "Expansion",
+    "name": "Tides of War",
+    "version": "1.0.49"
+  },
+  "towns-new-views": {
+    "downloadSize": 3.257,
+    "modType": "Graphical",
+    "name": "Towns new views",
+    "version": "1.06"
+  },
+  "turkish-translation": {
+    "downloadSize": 30.22,
+    "modType": "Translation",
+    "name": "Turkish translation",
+    "version": "1.1.2"
+  },
+  "ultimate-balance": {
+    "downloadSize": 0.01,
+    "modType": "Other",
+    "name": "Simple Game Balance",
+    "version": "1.0.1"
+  },
+  "vampires-only-gameplay-enhancements": {
+    "downloadSize": 0.14,
+    "modType": "Mechanics",
+    "name": "Vampires only gameplay enhancements",
+    "version": "1.3"
+  },
+  "vcmi-extras": {
+    "downloadSize": 9.73,
+    "modType": "Graphical",
+    "name": "VCMI extras",
+    "version": "3.9.4"
+  },
+  "vcmi-mod-ce-ukr": {
+    "downloadSize": 13.8,
+    "modType": "Translation",
+    "name": "Ukrainian translation",
+    "version": "1.5.0"
+  },
+  "vietnamese-translation": {
+    "downloadSize": 10.81,
+    "modType": "Translation",
+    "name": "Vietnamese translation",
+    "version": "1.0.6"
+  },
+  "vivid-battlefields": {
+    "downloadSize": 34.905,
+    "modType": "Graphical",
+    "name": "Vivid Dwellings",
+    "version": "1.0.1"
+  },
+  "wake-of-gods": {
+    "downloadSize": 99.16,
+    "modType": "Expansion",
+    "name": "In The Wake of Gods",
+    "version": "9.1.82"
+  },
+  "witchking-artifacts": {
+    "downloadSize": 8.74,
+    "modType": "Artifacts",
+    "name": "Witchking artifacts",
+    "version": "1.0.8"
+  },
+  "zefix": {
+    "downloadSize": 0,
+    "modType": "Other",
+    "name": "ZEfix",
+    "version": "1.1.4"
+  }
+}

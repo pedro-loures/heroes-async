@@ -1,0 +1,1999 @@
+{
+  "modSet": "e18b207dc30d5a6f8e7225b6aa590614a81c33be7a9a0bdde6adf90561db5c36",
+  "maps": {
+    "map-9d3a9ce24cc11c199a0505767847377b99c7ded31b9cfb3353e022f57441d9a6": {
+      "seats": [
+        0,
+        1,
+        3,
+        5
+      ],
+      "human": [
+        0
+      ],
+      "ai": [
+        0,
+        1,
+        3,
+        5
+      ],
+      "masks": [
+        8,
+        1,
+        2,
+        128
+      ],
+      "difficulty": 31,
+      "title": "A Cold Day In Hell"
+    },
+    "map-0e74c7fc608e22e40b55d7863d4c5655f8d2e93e561bb2d66f0c18ca57064a05": {
+      "seats": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "human": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "ai": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "masks": [
+        2047,
+        2047,
+        2047,
+        2047,
+        2047,
+        2047,
+        2047,
+        2047
+      ],
+      "difficulty": 31,
+      "title": "A New Day Tomorrow"
+    },
+    "map-e799365bb993879702c4798bbb7aebc1a9350861fd33dd3e177bfaf63a881980": {
+      "seats": [
+        0,
+        3,
+        4
+      ],
+      "human": [
+        0,
+        3
+      ],
+      "ai": [
+        0,
+        3,
+        4
+      ],
+      "masks": [
+        2047,
+        2047,
+        2047
+      ],
+      "difficulty": 31,
+      "title": "Air Supremacy (alternate)"
+    },
+    "map-78e23f5aab6302337cf6a5cd88bc57fe3d31211a6ded800c59801a5a8366ddf2": {
+      "seats": [
+        0,
+        3,
+        4
+      ],
+      "human": [
+        0,
+        3
+      ],
+      "ai": [
+        0,
+        3,
+        4
+      ],
+      "masks": [
+        2047,
+        2047,
+        2047
+      ],
+      "difficulty": 31,
+      "title": "Air Supremacy"
+    },
+    "map-06e89bbb046f868e2b92c78e4634eb9241d6c26ace62da9ad9e18c44deb0054b": {
+      "seats": [
+        5,
+        6
+      ],
+      "human": [
+        5,
+        6
+      ],
+      "ai": [
+        5,
+        6
+      ],
+      "masks": [
+        2047,
+        2047
+      ],
+      "difficulty": 31,
+      "title": "Air Tyrants"
+    },
+    "map-c6df7e03589df7a3e6e46442d5c501d5b4c04112869b170dc363191c2cc3c57d": {
+      "seats": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "human": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "ai": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "masks": [
+        2047,
+        2047,
+        2047,
+        2047
+      ],
+      "difficulty": 31,
+      "title": "Around the Bay (alternate)"
+    },
+    "map-688a758e34bac40cb3d9b3c8d267ce0969f5b654f2d5b35adc8a084e02fcb637": {
+      "seats": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "human": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "ai": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "masks": [
+        2047,
+        2047,
+        2047,
+        2047
+      ],
+      "difficulty": 31,
+      "title": "Around the Bay"
+    },
+    "map-eed50cc19ae73d2910dac63fe171608f5482699d63dfb887eb2a0a2c3b14e93e": {
+      "seats": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "human": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "ai": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "masks": [
+        8,
+        1,
+        32,
+        128,
+        2,
+        512,
+        64,
+        4
+      ],
+      "difficulty": 31,
+      "title": "Barren Lands"
+    },
+    "map-41cd5c3dd80f1d177ca59aee0398a3aafac65c62c64074f8d8a8d574c3f6749b": {
+      "seats": [
+        4,
+        5
+      ],
+      "human": [
+        4
+      ],
+      "ai": [
+        4,
+        5
+      ],
+      "masks": [
+        512,
+        16
+      ],
+      "difficulty": 31,
+      "title": "Bay of Broken Ships"
+    },
+    "map-26e98e3ad625258c4dfa43cd960b2f715107fc5d4fc07920d9c7f5902fe27dbc": {
+      "seats": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "human": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "ai": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "masks": [
+        2047,
+        2047,
+        2047,
+        2047,
+        2047,
+        2047,
+        2047,
+        2047
+      ],
+      "difficulty": 31,
+      "title": "Before the Storm"
+    },
+    "map-1e72c7892ba45c713263a8b05ea5705eea8b06c61598f1a8271649ef04af2cf0": {
+      "seats": [
+        0,
+        2,
+        4,
+        5
+      ],
+      "human": [
+        0,
+        2,
+        4,
+        5
+      ],
+      "ai": [
+        0,
+        2,
+        4,
+        5
+      ],
+      "masks": [
+        2047,
+        2047,
+        2047,
+        2047
+      ],
+      "difficulty": 31,
+      "title": "Beltway"
+    },
+    "map-511963fea734b1082034a449195e1bd9a6814e2ed345726bf6391238df0e3a58": {
+      "seats": [
+        0,
+        4,
+        6
+      ],
+      "human": [
+        6
+      ],
+      "ai": [
+        0,
+        4,
+        6
+      ],
+      "masks": [
+        8,
+        16,
+        2047
+      ],
+      "difficulty": 31,
+      "title": "Beware of Demons!"
+    },
+    "map-c49a5d8bd4b6f9c1d0c6222584002660063bafa02cf6a0bb2d4d1e2d81de3b56": {
+      "seats": [
+        0,
+        1,
+        3,
+        6
+      ],
+      "human": [
+        0,
+        1,
+        3,
+        6
+      ],
+      "ai": [
+        0,
+        1,
+        3,
+        6
+      ],
+      "masks": [
+        2047,
+        2047,
+        2047,
+        2047
+      ],
+      "difficulty": 31,
+      "title": "Blazing Archipelago"
+    },
+    "map-7cade88fe393efefa6f96c35e905a40716f3700fed63da3f1c85a1a7897a9482": {
+      "seats": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "human": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "ai": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "masks": [
+        4,
+        64,
+        2,
+        512,
+        128,
+        4,
+        16
+      ],
+      "difficulty": 31,
+      "title": "Broken Compass"
+    },
+    "map-44927ef5f1437d3588f1a78a3f973b3da4458f3ef58d187f5717379dc0c75773": {
+      "seats": [
+        0,
+        6
+      ],
+      "human": [
+        6
+      ],
+      "ai": [
+        0,
+        6
+      ],
+      "masks": [
+        8,
+        512
+      ],
+      "difficulty": 31,
+      "title": "Captive"
+    },
+    "map-cf4e1827c0c05ae5bb73fef6fc3bba026f0466fbaba786840275b97c8d0ad946": {
+      "seats": [
+        0,
+        4,
+        5,
+        6,
+        7
+      ],
+      "human": [
+        6
+      ],
+      "ai": [
+        0,
+        4,
+        5,
+        6,
+        7
+      ],
+      "masks": [
+        8,
+        8,
+        128,
+        2,
+        32
+      ],
+      "difficulty": 16,
+      "title": "Carnival of the Abyss"
+    },
+    "map-0d1530dcec08cab044ec04ad4c94fbdf1ac43d3d563804bdbda684ff73375077": {
+      "seats": [
+        0,
+        1
+      ],
+      "human": [
+        0,
+        1
+      ],
+      "ai": [
+        0,
+        1
+      ],
+      "masks": [
+        512,
+        512
+      ],
+      "difficulty": 31,
+      "title": "Carpe Jugulum"
+    },
+    "map-722ede7395e839848de519c7d1316446c9b951569bdd4952173c3008fca4c953": {
+      "seats": [
+        0,
+        1,
+        2,
+        3,
+        5
+      ],
+      "human": [
+        1
+      ],
+      "ai": [
+        0,
+        1,
+        2,
+        3,
+        5
+      ],
+      "masks": [
+        2047,
+        2047,
+        2047,
+        2047,
+        128
+      ],
+      "difficulty": 31,
+      "title": "Challenge"
+    },
+    "map-0f5d24075c2b3cc002c3feb50493b49c779cb191575f2f29caab5fbecb09572a": {
+      "seats": [
+        0,
+        1,
+        2,
+        4,
+        7
+      ],
+      "human": [
+        1
+      ],
+      "ai": [
+        0,
+        1,
+        2,
+        4,
+        7
+      ],
+      "masks": [
+        2047,
+        2047,
+        2047,
+        2047,
+        2047
+      ],
+      "difficulty": 31,
+      "title": "Claws (alternate)"
+    },
+    "map-cd2129e454ad503f5881f01f8937aed94ddd29848834c4cf3385d8544763e255": {
+      "seats": [
+        0,
+        1,
+        2,
+        4,
+        7
+      ],
+      "human": [
+        1
+      ],
+      "ai": [
+        0,
+        1,
+        2,
+        4,
+        7
+      ],
+      "masks": [
+        2047,
+        2047,
+        2047,
+        2047,
+        2047
+      ],
+      "difficulty": 31,
+      "title": "Claws"
+    },
+    "map-d2eebd5b76e6b5d12944a196abb115b3f17d122d74f495ef07e879b7e4053c1d": {
+      "seats": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "human": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ai": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "masks": [
+        2047,
+        2047,
+        2047,
+        2047
+      ],
+      "difficulty": 31,
+      "title": "Daggerwin Valley"
+    },
+    "map-32be9d71564ed97177d122abd1e92d199288afba3f003b759c48e86fef0e5744": {
+      "seats": [
+        0,
+        1,
+        2
+      ],
+      "human": [
+        0,
+        1
+      ],
+      "ai": [
+        0,
+        1,
+        2
+      ],
+      "masks": [
+        512,
+        1,
+        8
+      ],
+      "difficulty": 31,
+      "title": "Dead Man's Tales"
+    },
+    "map-ffda170dd07eca3382847a45e86dad0988a4666597aef0c488c59780ee20d479": {
+      "seats": [
+        0,
+        1,
+        4,
+        6
+      ],
+      "human": [
+        0,
+        1,
+        4,
+        6
+      ],
+      "ai": [
+        0,
+        1,
+        4,
+        6
+      ],
+      "masks": [
+        8,
+        128,
+        1,
+        512
+      ],
+      "difficulty": 31,
+      "title": "Divide et impera Allied"
+    },
+    "map-16d44d7adb8925ed445d36fd78e779553f2b8b9dc473f5a5184ea06f078ebc77": {
+      "seats": [
+        0,
+        1,
+        4,
+        6
+      ],
+      "human": [
+        0,
+        1,
+        4,
+        6
+      ],
+      "ai": [
+        0,
+        1,
+        4,
+        6
+      ],
+      "masks": [
+        8,
+        128,
+        1,
+        512
+      ],
+      "difficulty": 31,
+      "title": "Divide et impera"
+    },
+    "map-d2aa2b279e905ecbabc9ad414932897b71ac128c94cb299a750ebb578096d183": {
+      "seats": [
+        0,
+        1
+      ],
+      "human": [
+        0,
+        1
+      ],
+      "ai": [
+        0,
+        1
+      ],
+      "masks": [
+        2047,
+        2047
+      ],
+      "difficulty": 31,
+      "title": "Face To Face"
+    },
+    "map-b8d0e8080c7c4f5df14f642b36081e499c4c1b7e600c8b77080954229dc0aeac": {
+      "seats": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "human": [
+        3,
+        4,
+        5,
+        6
+      ],
+      "ai": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "masks": [
+        8,
+        1,
+        64,
+        512,
+        32,
+        16,
+        2,
+        128
+      ],
+      "difficulty": 28,
+      "title": "Fiery Riches (alternate)"
+    },
+    "map-1693aba5561b1a7dbfca7dcaea1d494c36f7a19bc502a74af85e9e1e04e8ae40": {
+      "seats": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "human": [
+        3,
+        4,
+        5,
+        6
+      ],
+      "ai": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "masks": [
+        8,
+        1,
+        64,
+        512,
+        32,
+        16,
+        2,
+        128
+      ],
+      "difficulty": 28,
+      "title": "Fiery Riches"
+    },
+    "map-04ee1e74ff5ae8c161e8f58eb62f0b3ea13c613c9ab11ebcc52f572a7fac1564": {
+      "seats": [
+        1,
+        3,
+        4,
+        5
+      ],
+      "human": [
+        1,
+        3,
+        4,
+        5
+      ],
+      "ai": [
+        1,
+        3,
+        4,
+        5
+      ],
+      "masks": [
+        256,
+        2,
+        128,
+        16
+      ],
+      "difficulty": 31,
+      "title": "Fortune Favors Fools"
+    },
+    "map-7044becbeb7fbd8413281ff1840c478d7d02598180f399f49d70752bb441d0a8": {
+      "seats": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "human": [
+        6
+      ],
+      "ai": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "masks": [
+        8,
+        8,
+        8,
+        8,
+        8,
+        8,
+        512,
+        8
+      ],
+      "difficulty": 16,
+      "title": "From the Depths of Hell"
+    },
+    "map-869fe2a893fc7c33bd4317dd85f460eb169e4dab1d0160b4cbc2e780ba54cb5b": {
+      "seats": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "human": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "ai": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "masks": [
+        2047,
+        2047,
+        2047,
+        2047,
+        2047,
+        2047,
+        2047,
+        2047
+      ],
+      "difficulty": 31,
+      "title": "Gambit"
+    },
+    "map-4bdb6cd03d6fc23cb792823b404a6cff0d34a308df9a8cd81bb05215519f314a": {
+      "seats": [
+        1,
+        3,
+        4,
+        5,
+        7
+      ],
+      "human": [
+        1,
+        3,
+        4,
+        5,
+        7
+      ],
+      "ai": [
+        1,
+        3,
+        4,
+        5,
+        7
+      ],
+      "masks": [
+        2047,
+        2047,
+        2047,
+        2047,
+        2047
+      ],
+      "difficulty": 31,
+      "title": "Glorious Days"
+    },
+    "map-e99f1d9544bd8ab02813ce07ab31037dfc9640c6b136ba5aa6b38df91070b5fd": {
+      "seats": [
+        1,
+        3,
+        6
+      ],
+      "human": [
+        1,
+        3,
+        6
+      ],
+      "ai": [
+        1,
+        3,
+        6
+      ],
+      "masks": [
+        2047,
+        2047,
+        2047
+      ],
+      "difficulty": 31,
+      "title": "Gold Rush"
+    },
+    "map-d81b078890f4b37e8494dfdb131a68c2c803d88f7e1f093ded86345fa2496a4b": {
+      "seats": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "human": [
+        6
+      ],
+      "ai": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "masks": [
+        128,
+        512,
+        64,
+        256,
+        2
+      ],
+      "difficulty": 28,
+      "title": "Headhunting"
+    },
+    "map-9a3489185a9e1c690e0486d7cf989a47459e41b40631367bb87a6a727e9e65d4": {
+      "seats": [
+        1,
+        3,
+        6
+      ],
+      "human": [
+        1,
+        3,
+        6
+      ],
+      "ai": [
+        1,
+        3,
+        6
+      ],
+      "masks": [
+        4,
+        2,
+        256
+      ],
+      "difficulty": 31,
+      "title": "Heritage of the Ancients"
+    },
+    "map-17c4c4cfa28e9d0f9e288527fe9dc9486cfcc3917f7293f0ab957308ef85804e": {
+      "seats": [
+        1,
+        2
+      ],
+      "human": [
+        1
+      ],
+      "ai": [
+        1,
+        2
+      ],
+      "masks": [
+        1,
+        512
+      ],
+      "difficulty": 31,
+      "title": "In Defense"
+    },
+    "map-09798eb3e8c1a4774e6324cebd667a3ffd88d0a23edc2da81f13a567595e9fd3": {
+      "seats": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "human": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "ai": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "masks": [
+        2047,
+        2047,
+        2047,
+        2047
+      ],
+      "difficulty": 31,
+      "title": "Island of Dust"
+    },
+    "map-154ec1ddf2b60ab3398bef06684ab547033e4cf0d5d24750b8f6d407e4039a8d": {
+      "seats": [
+        0,
+        1,
+        3
+      ],
+      "human": [
+        0,
+        1
+      ],
+      "ai": [
+        0,
+        1,
+        3
+      ],
+      "masks": [
+        2047,
+        2047,
+        2047
+      ],
+      "difficulty": 31,
+      "title": "Just Win, Or Else"
+    },
+    "map-8572fdde4bc1593c5ea6e27675980f2fd6c04364f6f7699893deab49c0f1d7b2": {
+      "seats": [
+        0,
+        1
+      ],
+      "human": [
+        1
+      ],
+      "ai": [
+        0,
+        1
+      ],
+      "masks": [
+        2047,
+        2047
+      ],
+      "difficulty": 31,
+      "title": "Key To Victory - The Second Key"
+    },
+    "map-847c770f7d7f4a87b47db29a5387da47a7f77a71725c250d2c1c3957d35115bc": {
+      "seats": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "human": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "ai": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "masks": [
+        2047,
+        2047,
+        2047,
+        2047,
+        2047,
+        2047,
+        2047,
+        2047
+      ],
+      "difficulty": 31,
+      "title": "King of the Hill"
+    },
+    "map-57442b9ae14e081d72881e3b6644babb6ec9522f3ffc3310b5fd3478a1776c90": {
+      "seats": [
+        6,
+        7
+      ],
+      "human": [
+        6,
+        7
+      ],
+      "ai": [
+        6,
+        7
+      ],
+      "masks": [
+        2047,
+        2047
+      ],
+      "difficulty": 31,
+      "title": "Long Road (alternate)"
+    },
+    "map-b3927771eae014124c1d8f5880901e2ae5d1bd8819672e2fcd6ecc19a78ec668": {
+      "seats": [
+        6,
+        7
+      ],
+      "human": [
+        6,
+        7
+      ],
+      "ai": [
+        6,
+        7
+      ],
+      "masks": [
+        2047,
+        2047
+      ],
+      "difficulty": 31,
+      "title": "Long Road"
+    },
+    "map-2364ef43bc6a73783978e2e582270eb6d3a8ca440a4e91fc07be0e77cb323c2c": {
+      "seats": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "human": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "ai": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "masks": [
+        1791,
+        1791,
+        1791,
+        1791,
+        1791,
+        1791
+      ],
+      "difficulty": 31,
+      "title": "Maelstrom"
+    },
+    "map-9e6c1043c93c9b2a1927263a1e4315c60e3c2a90f9961de0c7afe87cc3025fc6": {
+      "seats": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "human": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "ai": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "masks": [
+        2047,
+        2047,
+        2047,
+        2047
+      ],
+      "difficulty": 31,
+      "title": "Marsh"
+    },
+    "map-af987fc355ec4e32441e0b6b35f6b362df6485814922d6872e02e263ebd5351f": {
+      "seats": [
+        0,
+        1,
+        3,
+        5,
+        6
+      ],
+      "human": [
+        1
+      ],
+      "ai": [
+        0,
+        1,
+        3,
+        5,
+        6
+      ],
+      "masks": [
+        8,
+        1,
+        2,
+        128,
+        4
+      ],
+      "difficulty": 31,
+      "title": "Mysterious Ways"
+    },
+    "map-8cb3aeb0f18eeebf9feffd68269e8ff796eeae85a8fbfa0259b4536ee931e6d9": {
+      "seats": [
+        1,
+        4,
+        5,
+        6,
+        7
+      ],
+      "human": [
+        1,
+        4,
+        5,
+        6,
+        7
+      ],
+      "ai": [
+        1,
+        4,
+        5,
+        6,
+        7
+      ],
+      "masks": [
+        4,
+        64,
+        128,
+        512,
+        1024
+      ],
+      "difficulty": 31,
+      "title": "Paradise Lost"
+    },
+    "map-8906ade14e56215218dde23a724563481bcc398c670787773ae4ea60d84c18c8": {
+      "seats": [
+        0,
+        1,
+        3,
+        5
+      ],
+      "human": [
+        0,
+        1,
+        3,
+        5
+      ],
+      "ai": [
+        0,
+        1,
+        3,
+        5
+      ],
+      "masks": [
+        2047,
+        2047,
+        2047,
+        2047
+      ],
+      "difficulty": 31,
+      "title": "Perfect Equality"
+    },
+    "map-260b0ce0d6d2d49dd929ec407b42f20ec2c25c7f8cc6309ec7fe2ddb733a681a": {
+      "seats": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "human": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "ai": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "masks": [
+        2047,
+        2047,
+        2047,
+        2047,
+        2047,
+        4
+      ],
+      "difficulty": 31,
+      "title": "Pirate's Utopia"
+    },
+    "map-fd2304c83ffc70b879d7a0426b6d0cedbc630e30a9b29a28ff633e8d4a485e12": {
+      "seats": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "human": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "ai": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "masks": [
+        2047,
+        2047,
+        2047,
+        2047
+      ],
+      "difficulty": 31,
+      "title": "Province"
+    },
+    "map-2e116e325ca0ec6bc35bf98a7cda1ce544b4351a2c721e9ebcf6105668f7a011": {
+      "seats": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "human": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "ai": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "masks": [
+        2047,
+        2047,
+        2047,
+        2047
+      ],
+      "difficulty": 31,
+      "title": "Sails and Propellers"
+    },
+    "map-7aea38daee67c527f9a3293862132ba6979162ea6bdebd342703c6fd1ecf36dd": {
+      "seats": [
+        5,
+        6,
+        7
+      ],
+      "human": [
+        5,
+        7
+      ],
+      "ai": [
+        5,
+        6,
+        7
+      ],
+      "masks": [
+        512,
+        2047,
+        512
+      ],
+      "difficulty": 31,
+      "title": "Scorched Earth"
+    },
+    "map-ea0d0cce03a6806370ca474da4e636ca06a1149803a903280399e1b8b1c36117": {
+      "seats": [
+        3,
+        4
+      ],
+      "human": [
+        3
+      ],
+      "ai": [
+        3,
+        4
+      ],
+      "masks": [
+        1024,
+        1024
+      ],
+      "difficulty": 31,
+      "title": "Seven Days"
+    },
+    "map-29bfafc1ff659115561094d7ef96b60d48f3a5b0866af2750f1ef63f7587474a": {
+      "seats": [
+        0,
+        1,
+        4,
+        5
+      ],
+      "human": [
+        0,
+        1
+      ],
+      "ai": [
+        0,
+        1,
+        4,
+        5
+      ],
+      "masks": [
+        2047,
+        2047,
+        256,
+        64
+      ],
+      "difficulty": 31,
+      "title": "Strait of Storms - Invasion"
+    },
+    "map-60d364bceb2f5df50daff7c88cf15a007190f7b9dd7aaa579307eabfb792f88c": {
+      "seats": [
+        0,
+        1
+      ],
+      "human": [
+        0,
+        1
+      ],
+      "ai": [
+        0,
+        1
+      ],
+      "masks": [
+        2047,
+        2047
+      ],
+      "difficulty": 31,
+      "title": "Strait of Storms - Skirmish"
+    },
+    "map-2615e43136c3d216d4f31f8bc1859ce5d15dcdc9964f55ea38226cf97fecb047": {
+      "seats": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "human": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "ai": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "masks": [
+        2,
+        128,
+        1024,
+        512,
+        64,
+        1,
+        4
+      ],
+      "difficulty": 31,
+      "title": "Strife in the Woods"
+    },
+    "map-4293163900c9f0746b9f6a4de58fc2bb7096c2b9beb1547e17fe11ced82bd7fd": {
+      "seats": [
+        1,
+        4,
+        5
+      ],
+      "human": [
+        1
+      ],
+      "ai": [
+        1,
+        4,
+        5
+      ],
+      "masks": [
+        1,
+        8,
+        128
+      ],
+      "difficulty": 31,
+      "title": "Talent Shortage"
+    },
+    "map-cdd4da8bce510f718db35dc99030118b3638bee185ce7c81173e092835fdba25": {
+      "seats": [
+        2,
+        4,
+        6
+      ],
+      "human": [
+        4
+      ],
+      "ai": [
+        2,
+        4,
+        6
+      ],
+      "masks": [
+        128,
+        2047,
+        4
+      ],
+      "difficulty": 31,
+      "title": "Terra Incognita"
+    },
+    "map-f68ee641e9cc0a454c57c002081bdf56f619492bfdda2ddc9638bd337aafdbb8": {
+      "seats": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "human": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "ai": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "masks": [
+        2047,
+        2047,
+        2047,
+        2047,
+        2047,
+        2047
+      ],
+      "difficulty": 31,
+      "title": "The Alliance"
+    },
+    "map-42e4cea4763b0d2397b627433ff31252f32ccccdb5da49d67e754336e8f0d067": {
+      "seats": [
+        1,
+        4,
+        5,
+        6,
+        7
+      ],
+      "human": [
+        4,
+        6
+      ],
+      "ai": [
+        1,
+        4,
+        5,
+        6,
+        7
+      ],
+      "masks": [
+        128,
+        1024,
+        4,
+        2,
+        512
+      ],
+      "difficulty": 31,
+      "title": "The Cataclysm (Allied)"
+    },
+    "map-061e453a276b855d1288378215e235eb3fa6097c4957b84d72c85103b7dd5116": {
+      "seats": [
+        1,
+        4,
+        5,
+        6,
+        7
+      ],
+      "human": [
+        4,
+        6
+      ],
+      "ai": [
+        1,
+        4,
+        5,
+        6,
+        7
+      ],
+      "masks": [
+        128,
+        1024,
+        4,
+        2,
+        512
+      ],
+      "difficulty": 31,
+      "title": "The Cataclysm"
+    },
+    "map-46ffc587913d816d8dddda4c5d3f1106e727033ce6cd3a8be312fe7864173c75": {
+      "seats": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "human": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "ai": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "masks": [
+        1,
+        4,
+        2,
+        512,
+        64,
+        128,
+        32,
+        16
+      ],
+      "difficulty": 31,
+      "title": "The Devil Is in the Detail"
+    },
+    "map-5e55b2465b3ba4e3812c0c1204e863bb118fa02e85235838b78731684155c7a5": {
+      "seats": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "human": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "ai": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "masks": [
+        2047,
+        2047,
+        2047,
+        2047
+      ],
+      "difficulty": 31,
+      "title": "The Great Wasteland"
+    },
+    "map-1d5efb231c0807c8dfe1a7326019ff681ffead8639cec36198badffc6b2a1da2": {
+      "seats": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "human": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "ai": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "masks": [
+        2047,
+        2047,
+        2047,
+        2047
+      ],
+      "difficulty": 31,
+      "title": "Treasures of the Pyramid"
+    },
+    "map-8df26087dca82e9832a62c123f89c220fa509b678a565bf75030242ea523e233": {
+      "seats": [
+        0
+      ],
+      "human": [
+        0
+      ],
+      "ai": [
+        0
+      ],
+      "masks": [
+        512
+      ],
+      "difficulty": 31,
+      "title": "Trial of Flame"
+    },
+    "map-cf0710454a71b9b58ff4f77cbd92cf1ecda9ecd626080efc00b3c0aa86068e10": {
+      "seats": [
+        1,
+        6
+      ],
+      "human": [
+        6
+      ],
+      "ai": [
+        1,
+        6
+      ],
+      "masks": [
+        4,
+        512
+      ],
+      "difficulty": 31,
+      "title": "Upper Kingdom (alternate)"
+    },
+    "map-25074ab8fc3170fd3d6b00c3f873abffca6fb8ac08e6f61f9805178ccb3927e0": {
+      "seats": [
+        1,
+        6
+      ],
+      "human": [
+        6
+      ],
+      "ai": [
+        1,
+        6
+      ],
+      "masks": [
+        4,
+        512
+      ],
+      "difficulty": 31,
+      "title": "Upper Kingdom"
+    },
+    "map-13b3c765bd0db1ab3215de9aa8fa0b2aa0352bb4cf542aa99189084bcc674e14": {
+      "seats": [
+        3,
+        5,
+        6
+      ],
+      "human": [
+        5
+      ],
+      "ai": [
+        3,
+        5,
+        6
+      ],
+      "masks": [
+        4,
+        512,
+        1
+      ],
+      "difficulty": 16,
+      "title": "Ville'de'Porte (alternate)"
+    },
+    "map-645fe5ec409921fb63d9e927fe598559281539ec3be49cd2a110707c10cb5d23": {
+      "seats": [
+        3,
+        5,
+        6
+      ],
+      "human": [
+        5
+      ],
+      "ai": [
+        3,
+        5,
+        6
+      ],
+      "masks": [
+        4,
+        512,
+        1
+      ],
+      "difficulty": 16,
+      "title": "Ville'de'Porte"
+    },
+    "map-6771a8e7f2a81700cab63e5b79f3bc635b79fd6f7cefc5d48b9042c976978fa3": {
+      "seats": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "human": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "ai": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "masks": [
+        64,
+        32,
+        512,
+        2,
+        8,
+        4,
+        1,
+        128
+      ],
+      "difficulty": 31,
+      "title": "When Seas Were Deeper (alternate)"
+    },
+    "map-d5fe34357484ad1907aff4bd3b86d645d8aa4acc9393b637ddb8b5691c4b3fa9": {
+      "seats": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "human": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "ai": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "masks": [
+        64,
+        32,
+        512,
+        2,
+        8,
+        4,
+        1,
+        128
+      ],
+      "difficulty": 31,
+      "title": "When Seas Were Deeper"
+    },
+    "map-886dbb33c3dcbed422745ed792de565bb1a9cb30f5be4453523ddb81631a68c9": {
+      "seats": [
+        4,
+        5
+      ],
+      "human": [
+        4
+      ],
+      "ai": [
+        4,
+        5
+      ],
+      "masks": [
+        2,
+        1
+      ],
+      "difficulty": 31,
+      "title": "With Sword and Fire (alternate)"
+    },
+    "map-6c767560105dd87c69352f0706dc15f11c1ce3d51ea9edacb3a5b4ed199c0a3c": {
+      "seats": [
+        4,
+        5
+      ],
+      "human": [
+        4
+      ],
+      "ai": [
+        4,
+        5
+      ],
+      "masks": [
+        2,
+        1
+      ],
+      "difficulty": 31,
+      "title": "With Sword and Fire"
+    }
+  }
+}

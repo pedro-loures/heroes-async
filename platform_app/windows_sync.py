@@ -1,0 +1,586 @@
+"""Native hosted turns. Only completed, unacknowledged returns persist in Sync."""
+import base64, hashlib, http.client, json, os, re, uuid
+from contextlib import contextmanager
+from urllib import request, error
+import ssl
+from engine import HOME, DATA, sha, validate
+import engine
+from update_state import activity_lock, exclusive
+
+HOSTED_URL = 'https://heroes-async-stage-a.ploures2.workers.dev'
+HOST = HOSTED_URL
+USER_AGENT = 'HeroesAsync/1.0 '+('macOS' if engine.MAC else 'Windows')
+LIMIT = 46*1024*1024
+
+class NoRedirect(request.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+class Offline(Exception):
+    pass
+
+def connection_error(exc):
+    reason = getattr(exc,'reason',exc)
+    if getattr(reason,'winerror',None)==10013 or getattr(reason,'errno',None)==10013:
+        return 'Windows denied network access (10013). Check outbound HTTPS permissions for this app or session.'
+    if isinstance(reason,ssl.SSLCertVerificationError):
+        return 'The lobby certificate could not be verified. Check the system clock and network.'
+    return 'Could not reach the lobby. Check the internet connection and try again.'
+
+def probe():
+    req=request.Request(HOST+'/',headers={'User-Agent':USER_AGENT})
+    try:
+        with request.build_opener(NoRedirect).open(req,timeout=12) as r:
+            if r.status!=200 or b'Heroes Async' not in r.read(65536):
+                raise ValueError('Unexpected lobby response. Check the network before signing in.')
+    except error.HTTPError as e:
+        raise ValueError(f'Lobby returned HTTP {e.code}.') from None
+    except (OSError,http.client.HTTPException) as exc:
+        raise Offline(connection_error(exc)) from None
+    return 'Connected to the Heroes Async lobby. Sign in with your login code.'
+
+class Client:
+    def __init__(self, key):
+        if not re.fullmatch('[a-f0-9]{64}', key):
+            raise ValueError('Enter your 64-character login code.')
+        self.key = key
+        self.http = request.build_opener(NoRedirect)
+
+    def fetch(self, path, body=None):
+        headers = {'Authorization':'Bearer '+self.key, 'Origin':HOST,
+                   'User-Agent':USER_AGENT, 'Content-Type':'application/json'}
+        try:
+            with self.http.open(request.Request(HOST+path, body, headers), timeout=30) as r:
+                data = r.read(LIMIT+1)
+                if len(data)>LIMIT:
+                    raise ValueError('Response exceeds the turn size limit.')
+                return data, r.headers
+        except error.HTTPError as e:
+            engine.record('Lobby request failed',e)
+            if e.code>=500 or e.code in (408,429):
+                raise Offline('Lobby busy. Please try again.') from None
+            if path in ('/invite','/join') and e.code in (400,409):
+                raise ValueError('Invalid invitation, seat taken or game already started.') from None
+            raise ValueError({401:'Please sign in again.',403:'Check your login code or turn ownership.',
+                              409:'Turn conflict. Return retained for review.'}.get(e.code,
+                              'Lobby rejected request (HTTP %d).'%e.code)) from None
+        except (OSError,http.client.HTTPException) as exc:
+            engine.record('Lobby connection failed',exc)
+            raise Offline(connection_error(exc)) from None
+
+    def room(self, path, **body):
+        if path not in ('/games','/join','/invite'):raise ValueError('Unknown action')
+        if path!='/games':
+            if not re.fullmatch('[0-9a-f-]{36}',body['code']):
+                raise ValueError('Enter the 36-character game invitation here. Keep your login code private.')
+        if path!='/invite':body.setdefault('choice',[-1,-1,-1])
+        try:
+            return json.loads(self.fetch(path,json.dumps(body).encode())[0])
+        except Offline as exc:
+            if path=='/invite':raise
+            raise Offline(str(exc)+' Check My games before trying again. This action will not repeat automatically.') from None
+
+    def games(self):
+        state = json.loads(self.fetch('/games')[0])
+        player = state['player']
+        self.folder = HOME/'Sync'/hashlib.sha256(player.encode()).hexdigest()
+        # Preserve existing queue identities even when a nested profile plus
+        # game ID and atomic save filename exceed Windows MAX_PATH.
+        if os.name=='nt' and self.folder.drive.endswith(':'):
+            self.folder=type(self.folder)('\\\\?\\'+str(self.folder.resolve()))
+        self.folder.mkdir(parents=True, exist_ok=True)
+        return state
+
+    def pending(self, g):
+        if not re.fullmatch('[a-z0-9-]{1,48}', g['game']):
+            raise ValueError('Invalid game ID.')
+        return self.folder/(g['game']+'.json')
+
+    def send(self, g, path=None):
+        if path is None:path=self.pending(g)
+        raw = path.read_bytes()
+        result = json.loads(raw)
+        if (result['game']!=g['game'] or result['meta']['seat']!=g['seat']
+                or result['meta']['digest']!=sha(base64.b64decode(result['save'],validate=True))):
+            raise ValueError('Local return failed validation. Kept for review.')
+        reply = json.loads(self.fetch('/matches/'+g['game']+'/turn', raw)[0])
+        if reply.get('rev')!=result['base']+1:
+            raise ValueError('Revision unconfirmed. Local return retained.')
+        path.unlink(missing_ok=True)
+        return reply['rev']
+
+    def solo_folder(self,g):
+        return self.pending(g).with_suffix('.solo')
+
+    def drain_solo(self,g):
+        sent=False
+        for path in sorted(self.solo_folder(g).glob('*.json')):
+            self.send(g,path)
+            sent=True
+        return sent
+
+    @contextmanager
+    def solo_uploader(self,g,revision):
+        """Persist each day before upload. Only one sender owns the ordered queue."""
+        from threading import Event,Thread
+        folder=self.solo_folder(g)
+        folder.mkdir(exist_ok=True)
+        wake,stop=Event(),Event()
+        errors=[]
+        def run():
+            while True:
+                wake.wait(30)
+                wake.clear()
+                finishing=stop.is_set()
+                try:
+                    self.drain_solo(g)
+                    errors.clear()
+                except Offline as exc:
+                    errors[:]=[exc]
+                except Exception as exc:
+                    errors[:]=[exc]
+                    return
+                if finishing:return
+        def enqueue(result):
+            nonlocal revision
+            if result['base']!=revision or result['game']!=g['game'] or result['meta']['seat']!=g['seat']:
+                raise ValueError('Wrong game or day. Your previous solo saves have been kept.')
+            dest=folder/f'{revision:020d}.json'
+            tmp=folder/(uuid.uuid4().hex+'.partial')
+            with tmp.open('x') as f:
+                json.dump(result,f,separators=(',',':'))
+                f.flush()
+                os.fsync(f.fileno())
+            if dest.exists():raise ValueError('An earlier save still needs to sync.')
+            tmp.rename(dest)
+            revision+=1
+            wake.set()
+            return revision
+        sender=Thread(target=run)
+        sender.start()
+        try:
+            yield enqueue
+        finally:
+            stop.set()
+            wake.set()
+            sender.join()
+        if errors:
+            if isinstance(errors[0],Offline):
+                raise Offline('Saved on this computer. Keep the lobby open to retry when connected.') from errors[0]
+            raise errors[0]
+
+    def refresh(self):
+        state = self.games()
+        sent = False
+        problems = {}
+        for g in state['games']:
+            if self.pending(g).exists() or any(self.solo_folder(g).glob('*.json')):
+                try:
+                    with self.lock(self.pending(g)):
+                        if self.drain_solo(g):sent=True
+                        if self.pending(g).exists():
+                            self.send(g)
+                            sent = True
+                except (ValueError,KeyError,OSError,Offline) as exc:
+                    engine.record('Pending turn failed',exc)
+                    problems[g['game']]=str(exc)
+        if sent:state=self.games()
+        state['problems']=problems
+        return state
+
+    @contextmanager
+    def lock(self, path):
+        with activity_lock(HOME), exclusive(path.with_suffix('.lock')):
+            yield
+
+    def play(self, g, process):
+        path = self.pending(g)
+        with self.lock(path):
+            if path.exists():
+                return self.send(g)
+            if self.drain_solo(g):return
+            if g['active']!=g['seat']:
+                raise ValueError('Wait for your turn.')
+            data,h = self.fetch('/matches/'+g['game']+'/turn')
+            if (int(h['X-Seat'])!=g['seat'] or int(h['X-Revision'])!=g['rev']
+                    or sha(data)!=h['X-Digest'] or bool(data)!=bool(g['rev'])):
+                raise ValueError('Turn changed or download damaged. Refresh and retry.')
+            if data:
+                validate(data)
+            turn = dict(game=g['game'],seat=g['seat'],rev=g['rev'],rules=h['X-Rules'],
+                        digest=h['X-Digest'],save=base64.b64encode(data).decode())
+            if '|v2:' in turn['rules']:
+                import roster
+                if len(roster.parse(turn['rules'])['humans'])==1:
+                    with self.solo_uploader(g,g['rev']) as enqueue:
+                        return process(turn,publish=enqueue)
+            def publish(result):
+                tmp = path.parent/(uuid.uuid4().hex+'.partial')
+                with tmp.open('x') as f:
+                    json.dump(result,f,separators=(',',':'))
+                    f.flush()
+                    os.fsync(f.fileno())
+                tmp.rename(path)
+                return self.send(g)
+            return process(turn,publish=publish)
+
+def web_turn(rows,launch_id):
+    """Resolve a non-secret link only against this account's current playable rows."""
+    for index,g in enumerate(rows):
+        if g['active']!=g['seat'] or None in (g.get('room') or {}).get('choices',[]):
+            continue
+        target=f"{g['game']}:{g['seat']}:{g['rev']}".encode('ascii')
+        if hashlib.sha256(target).hexdigest()==launch_id:
+            return index
+    return None
+
+def open_mods(parent):
+    import windows_mods
+    return windows_mods.open_launcher(parent,launch_manager)
+
+def launch_manager(parent,*,hota=False,mod_id=None):
+    from tkinter import messagebox
+    import subprocess
+    helper=engine.RUNTIME_ROOT/'runtime/HeroesAsyncVCMI.exe'
+    try:
+        manifest=json.loads((engine.RUNTIME_ROOT/'runtime.json').read_text())
+        if sha(helper.read_bytes())!=manifest['runtime/HeroesAsyncVCMI.exe']:
+            raise ValueError('Unverified Mods helper')
+        import windows_mods
+        if mod_id is not None and (hota or mod_id not in windows_mods.verified()):
+            raise ValueError('Unverified mod')
+        args=['--install-'+mod_id] if mod_id else ['--hota'] if hota else []
+        subprocess.Popen([str(helper),*args],cwd=helper.parent)
+    except (KeyError,TypeError,ValueError,OSError):
+        messagebox.showerror('Mods','Install the latest Heroes Async Windows setup to open Mods.',parent=parent)
+
+def lobby(root,process,setup,names,*,standalone=False,account=None,on_signout=None,launch_id=None):
+    import tkinter as tk
+    from tkinter import ttk,simpledialog
+    import windows_rooms
+    import desktop_picker,map_inventory
+    from queue import Queue, Empty
+    from threading import Thread
+    win = root if standalone else tk.Toplevel(root)
+    win.title('Heroes Async  |  Account test' if account and HOST!=HOSTED_URL else 'Heroes Async')
+    if not standalone:
+        win.transient(root)
+        win.grab_set()
+    import lobby_theme as theme
+    import roster
+    panel = theme.panel(win,DATA,wide=True)
+    if standalone:
+        ttk.Label(panel,text='HEROES ASYNC     /     PRIVATE LOBBY',style='Caption.TLabel').pack(anchor='w',pady=(0,5))
+    title = ttk.Label(panel,text='Sign in with your login code',style='Heading.TLabel')
+    title.pack(anchor='w')
+    entry = ttk.Entry(panel,show='*',width=68)
+    entry.pack(pady=10)
+    entry.focus_set()
+    if standalone:
+        import windows_signin
+        remember=tk.BooleanVar(win,value=False)
+        remember_box=ttk.Checkbutton(panel,text='Keep me signed in on this computer',variable=remember)
+        remember_box.pack(anchor='w',pady=(0,6))
+    info = ttk.Label(panel,text='Paste the login code from your pilot organizer. If you have a game invitation, use it after you sign in. You can set up Heroes III later.',
+                     wraplength=510)
+    info.pack(anchor='w',pady=6)
+    games = tk.Listbox(panel,width=61,height=7,font=('Georgia',11),exportselection=False,
+                       bg=theme.NAVY,fg=theme.INK,selectbackground='#294d89',selectforeground=theme.GOLD,
+                       bd=2,relief='sunken',highlightcolor=theme.GOLD,highlightbackground=theme.BRASS)
+    seats = tk.Frame(panel,bg=theme.NAVY)
+    controls = ttk.Frame(panel)
+    controls.pack(fill='x',pady=8)
+    results = Queue()
+    client = None
+    rows = []
+    problems = {}
+    busy = False
+    due = None
+
+    def start(fn, message):
+        nonlocal busy,due
+        if busy:return
+        busy = True
+        due = None
+        info.config(text=message)
+        for b in buttons:b.config(state='disabled')
+        def work():
+            try:results.put(fn())
+            except Exception as exc:
+                engine.record('Lobby action failed',exc)
+                results.put(exc)
+        Thread(target=work).start()
+        win.after(100,finish)
+
+    def finish():
+        nonlocal busy,rows,due,problems,launch_id
+        try:result = results.get_nowait()
+        except Empty:
+            win.after(100,finish)
+            return
+        busy = False
+        for b in buttons:b.config(state='normal')
+        play.config(state='disabled')
+        if isinstance(result,str):
+            info.config(text=result)
+            return
+        if isinstance(result,Exception):
+            info.config(text=str(result) if isinstance(result,(Offline,ValueError,RuntimeError))
+                        else 'Sync failed. Check your connection and disk space. Retry to resume.')
+            if not entry.winfo_manager():
+                due = win.after(30000,reload_games)
+            return
+        if 'invitation' in result:
+            try:
+                choice=choose_scenario(result['invitation'])
+            except ValueError as exc:
+                key=result['invitation'].get('map','')
+                version=' Required version '+key[4:12]+'.' if re.fullmatch('map-[a-f0-9]{64}',key) else ''
+                info.config(text=str(exc)+version)
+                due=win.after(30000,reload_games)
+                return
+            if choice:
+                start(lambda:join(result['code'],choice),'Joining game…')
+            else:reload_games()
+            return
+        remember_error=False
+        if standalone and account is None and entry.winfo_manager():
+            try:
+                if remember.get():windows_signin.remember(client.key)
+                else:windows_signin.forget()
+            except OSError:remember_error=True
+            remember_box.pack_forget()
+        login.pack_forget()
+        check.pack_forget()
+        entry.delete(0,'end')
+        entry.pack_forget()
+        title.config(text='My games' if account else result['player']+'   /   My games')
+        close.config(text='Sign out')
+        games.pack(before=info,pady=10,fill='both',expand=True)
+        play.pack(side='left')
+        refresh.pack(side='left',padx=8)
+        create.pack(side='left')
+        invite.pack(side='left',padx=8)
+        copy.pack(side='left',padx=(0,8))
+        map_actions.pack(anchor='e',before=controls)
+        selected = games.curselection()
+        prev = rows[selected[0]]['game'] if selected else None
+        games.delete(0,'end')
+        rows = result['games']
+        problems = result.get('problems',{})
+        pick = None
+        import hota
+        titles=map_inventory.report(DATA)['titles']
+        titles.update({key:'HotA · '+m['title'] for key,m in hota.CATALOG['maps'].items()})
+        for i,g in enumerate(rows):
+            room = g.get('room') or {}
+            waiting = None in room.get('choices',[])
+            active = g['active']
+            status = ('Waiting for players' if waiting else 'Finished' if active is None
+                      else 'Your turn' if active==g['seat'] else 'Waiting for '+names[active])
+            if g.get('soloDefeat'):status='Defeat'
+            if g['game'] in problems:status='Return pending'
+            key=room.get('map','Arrogance')
+            label=titles.get(key,'Local map')+' · '+key[4:12] if key.startswith('map-') else key
+            if len(room.get('humans',[]))==1:label='Solo · '+label
+            games.insert('end',f"{label}  ·  {g['game'][:8]}  ·  Day {g['day']}  ·  {names[g['seat']]}  ·  {status}")
+            if status=='Your turn':games.itemconfig('end',fg=theme.GOLD)
+            if prev==g['game'] or (pick is None and status=='Your turn'):pick=i
+        if 'focus' in result:
+            pick=next((i for i,g in enumerate(rows) if g['game']==result['focus']),pick)
+        requested=launch_id
+        launch_id=None
+        if requested:
+            pick=web_turn(rows,requested)
+        if rows:
+            games.selection_set(pick or 0)
+            games.see(pick or 0)
+        info.config(text='Synced. End Turn submits automatically. Checking every 30 seconds.'
+                    if rows else 'No games yet. Choose New game or Join game.')
+        choose()
+        if remember_error:info.config(text='Signed in for now. Your saved sign-in could not be updated.')
+        due = win.after(30000,reload_games)
+        if requested:
+            if pick is None:
+                games.selection_clear(0,'end')
+                choose()
+                info.config(text='This turn is no longer available. Check your account and refresh the web lobby.')
+            elif rows[pick]['game'] not in problems and not client.pending(rows[pick]).exists():
+                launch()
+
+    def choose(event=None):
+        sel = games.curselection()
+        g = rows[sel[0]] if sel else None
+        problem=problems.get(g['game']) if g else None
+        play.config(state='normal' if not busy and g and not problem and g['active']==g['seat'] else 'disabled')
+        waiting=g and None in (g.get('room') or {}).get('choices',[])
+        theme.show_seats(seats,info,g,names,roster.MAPS)
+        copy.config(state='normal' if not busy and waiting else 'disabled')
+        if not busy and problem:info.config(text='Return retained. '+problem)
+        elif not busy and waiting:info.config(text='Copy the game code and share it privately with invited players. Each player signs in separately.')
+        elif not busy and g and len((g.get('room') or {}).get('humans',[]))==1 and g['active'] is not None:
+            info.config(text='Solo game. End Turn lets the computer play and saves your next day automatically. Wait for sync before switching devices.')
+
+    def ensure_data():
+        def installed():
+            return (DATA/'Data').is_dir() and any((DATA/'Maps').glob('*.h3m'))
+        if installed():return True
+        win.grab_release()
+        try:
+            setup()
+        except (ValueError,OSError) as exc:
+            info.config(text=str(exc))
+            return False
+        finally:
+            if not standalone:win.grab_set()
+        if not installed():
+            info.config(text='Setup cancelled. Select your Heroes III installation to create, join or play.')
+            return False
+        return True
+
+    def manage_maps():
+        nonlocal due
+        if busy:return
+        if due:win.after_cancel(due)
+        due=None
+        try:
+            if (DATA/'Data').is_dir() or ensure_data():map_inventory.manage_maps(win,DATA,HOME)
+        finally:
+            if not standalone:win.grab_set()
+            reload_games()
+
+    def copy_code():
+        sel=games.curselection()
+        if not sel:return
+        win.clipboard_clear()
+        win.clipboard_append(rows[sel[0]]['game'])
+        info.config(text='Invitation code copied. Share only with invited players.')
+
+    def join(code,choice):
+        client.room('/join',code=code,**choice)
+        return dict(client.refresh(),focus=code)
+
+    def choose_scenario(room=None):
+        # An app-only update can arrive before an older Windows runtime is replaced.
+        if not engine.MAC and not desktop_picker.CLIENT.is_file():
+            if room and 'scenario' in room:raise ValueError('Install the latest Heroes Async app to join this map.')
+            return windows_rooms.pick(win,names,room)
+        return desktop_picker.pick(win,room)
+
+    def manage(new):
+        nonlocal due
+        if busy:return
+        if due:win.after_cancel(due)
+        due=None
+        try:
+            if not ensure_data():return
+            if new:
+                choice=choose_scenario()
+                if choice:
+                    def create_room():
+                        code=client.room('/games',**choice)['game']
+                        return dict(client.refresh(),focus=code)
+                    start(create_room,'Creating game…')
+            else:
+                code=simpledialog.askstring('Join game','Private invitation code',parent=win)
+                if code:
+                    code=code.strip().lower()
+                    start(lambda:dict(invitation=client.room('/invite',code=code),code=code),'Checking invitation…')
+        except ValueError as exc:info.config(text=str(exc))
+        finally:
+            if not standalone:win.grab_set()
+            if not busy:due=win.after(30000,reload_games)
+
+    def reload_games():
+        nonlocal due
+        if due:win.after_cancel(due)
+        if account and getattr(getattr(root,'updates',None),'installing',False):
+            due=win.after(1000,reload_games)
+            return
+        start(client.refresh,'Syncing games and retrying pending turns…')
+
+    def signin():
+        nonlocal client
+        try:client = Client(entry.get().strip())
+        except ValueError as exc:
+            info.config(text=str(exc))
+            return
+        reload_games()
+
+    def launch():
+        sel = games.curselection()
+        if busy or not sel or getattr(getattr(root,'updates',None),'installing',False):return
+        g = rows[sel[0]]
+        if g['game'] in problems or g['active']!=g['seat']:return
+        if due:win.after_cancel(due)
+        if not ensure_data():
+            reload_games()
+            return
+        def run():
+            client.play(g,process)
+            return client.refresh()
+        start(run,'Opening your turn. End Turn saves locally and submits automatically.')
+
+    def leave(signout=False):
+        nonlocal client
+        if busy:return
+        if due:win.after_cancel(due)
+        if account and signout:
+            try:windows_signin.forget()
+            except OSError:
+                info.config(text='Could not remove your saved sign-in. Check your account permissions.')
+                return
+            panel.shell.destroy()
+            on_signout(client)
+            return
+        if standalone and signout and not entry.winfo_manager():
+            try:windows_signin.forget()
+            except OSError:
+                info.config(text='Could not remove the saved sign-in. Check your account permissions.')
+                return
+            client=None
+            panel.shell.destroy()
+            lobby(root,process,setup,names,standalone=True)
+        else:
+            client=None
+            win.destroy()
+
+    login = ttk.Button(controls,text='Sign in',command=signin)
+    login.pack(side='left')
+    check = ttk.Button(controls,text='Check connection',command=lambda:start(probe,'Checking the lobby without credentials…'))
+    check.pack(side='left',padx=8)
+    create = ttk.Button(controls,text='New game',command=lambda:manage(True))
+    invite = ttk.Button(controls,text='Join game',command=lambda:manage(False))
+    copy = ttk.Button(controls,text='Copy code',command=copy_code)
+    play = ttk.Button(controls,text='Play turn',command=launch,style='Gold.TButton')
+    refresh = ttk.Button(controls,text='Sync now',command=reload_games)
+    close = ttk.Button(controls,text='Close',command=lambda:leave(True))
+    close.pack(side='right')
+    map_actions=ttk.Frame(panel)
+    map_button=ttk.Button(map_actions,text='Maps',command=manage_maps)
+    map_button.pack(side='left')
+    buttons=(login,check,play,refresh,create,invite,copy,close,map_button)
+    if not engine.MAC:
+        mods=ttk.Button(map_actions,text='Mods',command=lambda:open_mods(win))
+        mods.pack(side='left',padx=(6,0))
+        buttons+=(mods,)
+    games.bind('<<ListboxSelect>>',choose)
+    games.bind('<Double-1>',lambda e:play.invoke())
+    entry.bind('<Return>',lambda e:login.invoke())
+    win.protocol('WM_DELETE_WINDOW',leave)
+    if account and hasattr(root,'updates'):
+        root.updates.attach(panel,controls,lambda:busy or win.grab_current() is not None)
+    if account:
+        client,state=account
+        remember_box.pack_forget()
+        results.put(state)
+        finish()
+    elif standalone:
+        try:
+            key=windows_signin.load()
+            if key:
+                entry.insert(0,key)
+                remember.set(True)
+                win.after_idle(signin)
+        except (OSError,ValueError):
+            info.config(text='Your saved sign-in is unavailable. Paste your login code again.')

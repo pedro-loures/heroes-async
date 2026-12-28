@@ -1,0 +1,4 @@
+# Preserve the original bytes of hashed files and patch inputs.
+* -text
+*.sh text eol=lf
+*.png binary
