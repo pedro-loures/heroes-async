@@ -1,0 +1,232 @@
+--- a/client/GameChatHandler.cpp
++++ b/client/GameChatHandler.cpp
+@@ -26,6 +26,77 @@
+ #include "../lib/GameLibrary.h"
+ #include "../lib/texts/CGeneralTextHandler.h"
+ #include "../lib/texts/TextOperations.h"
++
++#include "GameEngine.h"
++#include "gui/WindowHandler.h"
++#include <filesystem>
++#include <fstream>
++
++namespace
++{
++std::filesystem::path chatFolder()
++{
++#ifdef _WIN32
++	const auto * value = _wgetenv(L"HEROES_GAME_CHAT");
++#else
++	const auto * value = std::getenv("HEROES_GAME_CHAT");
++#endif
++	return value ? std::filesystem::path(value) : std::filesystem::path();
++}
++
++// Only the server's public player echo reaches here. Never copy command traffic.
++void queueGameChat(PlayerColor sender, const std::string & text)
++{
++	const auto * seat = std::getenv("HEROES_SEAT");
++	if(!seat || !sender.isValidPlayer() || sender.getNum() != std::atoi(seat))
++		return;
++	const auto first = text.find_first_not_of(" \t\r\n");
++	if(first == std::string::npos || std::string("!/@").find(text[first]) != std::string::npos)
++		return;
++	const auto dir = chatFolder();
++	if(dir.empty())
++		return;
++	static unsigned long sequence = 0;
++	const auto stem = std::to_string(++sequence);
++	const auto tmp = dir / (stem + ".partial");
++	std::ofstream out(tmp, std::ios::binary);
++	out << text;
++	out.close();
++	std::error_code ec;
++	if(out)
++		std::filesystem::rename(tmp, dir / (stem + ".send"), ec);
++}
++
++}
++
++void GameChatHandler::pollGameChat(uint32_t elapsed)
++{
++	static uint32_t delay = 0;
++	delay += elapsed;
++	if(delay < 500)
++		return;
++	delay = 0;
++	const auto dir = chatFolder();
++	if(dir.empty())
++		return;
++	const auto file = dir / "incoming";
++	std::ifstream in(file, std::ios::binary);
++	if(!in)
++		return;
++	std::string author, stamp, text;
++	while(std::getline(in, author) && std::getline(in, stamp) && std::getline(in, text))
++	{
++		const int seat = author.size() > 2 && author[1] == '\t' && author[0] >= '0' && author[0] <= '7' ? author[0]-'0' : -1;
++		if(seat >= 0)
++			author.erase(0, 2);
++		chatHistory.push_back({author, text, stamp, seat});
++		GAME->interface()->cingconsole->addMessageSilent(stamp, author, text, seat);
++	}
++	in.close();
++	std::error_code ec;
++	std::filesystem::remove(file, ec);
++	ENGINE->windows().totalRedraw();
++}
+ 
+ const std::vector<GameChatMessage> & GameChatHandler::getChatHistory() const
+ {
+@@ -89,15 +160,29 @@
+ 	std::string timeFormatted = TextOperations::getCurrentFormattedTimeLocal();
+ 	std::string playerName = "<UNKNOWN>";
+ 
++	queueGameChat(sender, messageText);
++
+ 	if (sender.isValidPlayer())
+ 		playerName = GAME->interface()->cb->getStartInfo()->playerInfos.at(sender).name;
++
++	if(const auto dir = chatFolder(); !dir.empty() && sender.isValidPlayer())
++	{
++		const auto * seat = std::getenv("HEROES_SEAT");
++		if(seat && sender.getNum() == std::atoi(seat))
++		{
++			std::ifstream file(dir / "username", std::ios::binary);
++			std::string name;
++			playerName = std::getline(file, name) && !name.empty() ? name : "You";
++		}
++	}
+ 
+ 	if (sender.isSpectator())
+ 		playerName = LIBRARY->generaltexth->translate("vcmi.lobby.login.spectator");
+ 
+-	chatHistory.push_back({playerName, messageText, timeFormatted});
++	const int seat = !chatFolder().empty() && sender.isValidPlayer() ? sender.getNum() : -1;
++	chatHistory.push_back({playerName, messageText, timeFormatted, seat});
+ 
+-	GAME->interface()->cingconsole->addMessage(timeFormatted, playerName, messageText);
++	GAME->interface()->cingconsole->addMessage(timeFormatted, playerName, messageText, seat);
+ }
+ 
+ void GameChatHandler::onNewSystemMessageReceived(const std::string & messageText)
+--- a/client/GameChatHandler.h
++++ b/client/GameChatHandler.h
+@@ -16,6 +16,7 @@
+ 	std::string senderName;
+ 	std::string messageText;
+ 	std::string dateFormatted;
++	int seat = -1;
+ };
+ 
+ /// Class that manages game chat for current game match
+@@ -24,6 +25,7 @@
+ {
+ 	std::vector<GameChatMessage> chatHistory;
+ public:
++	void pollGameChat(uint32_t elapsed);
+ 	/// Returns all message history for current match
+ 	const std::vector<GameChatMessage> & getChatHistory() const;
+ 
+--- a/client/adventureMap/CInGameConsole.h
++++ b/client/adventureMap/CInGameConsole.h
+@@ -18,6 +18,7 @@
+ 	{
+ 		std::string text;
+ 		uint32_t timeOnScreen;
++		int seat;
+ 	};
+ 
+ 	/// Currently visible texts in the overlay
+@@ -42,9 +43,10 @@
+ 	bool isEnteringText() const;
+ 
+ 	void showRecentChatHistory();
+-	void addMessageSilent(const std::string & timeFormatted, const std::string & senderName, const std::string & messageText);
+ public:
++	void addMessageSilent(const std::string & timeFormatted, const std::string & senderName, const std::string & messageText, int seat = -1);
+ 	void addMessage(const std::string & timeFormatted, const std::string & senderName, const std::string & messageText);
++	void addMessage(const std::string & timeFormatted, const std::string & senderName, const std::string & messageText, int seat);
+ 
+ 	void tick(uint32_t msPassed) override;
+ 	void show(Canvas & to) override;
+--- a/client/adventureMap/CInGameConsole.cpp
++++ b/client/adventureMap/CInGameConsole.cpp
+@@ -49,6 +49,16 @@
+ 	if (GAME->interface()->cingconsole != this)
+ 		return;
+ 
++	static const ColorRGBA palette[] = {
++		ColorRGBA(255, 146, 133, 255),
++		ColorRGBA(134, 188, 255, 255),
++		ColorRGBA(237, 199, 151, 255),
++		ColorRGBA(136, 223, 154, 255),
++		ColorRGBA(255, 175, 100, 255),
++		ColorRGBA(222, 154, 255, 255),
++		ColorRGBA(93, 226, 217, 255),
++		ColorRGBA(255, 172, 209, 255)
++	};
+ 	int number = 0;
+ 
+ 	for(auto & text : texts)
+@@ -56,13 +66,16 @@
+ 		Point leftBottomCorner(0, pos.h);
+ 		Point textPosition(leftBottomCorner.x + 50, leftBottomCorner.y - texts.size() * 20 - 80 + number * 20);
+ 
+-		to.drawText(pos.topLeft() + textPosition, FONT_MEDIUM, Colors::GREEN, ETextAlignment::TOPLEFT, text.text);
++		to.drawText(pos.topLeft() + textPosition, FONT_MEDIUM, text.seat >= 0 && text.seat < 8 ? palette[text.seat] : Colors::GREEN, ETextAlignment::TOPLEFT, text.text);
+ 		number++;
+ 	}
+ }
+ 
+ void CInGameConsole::tick(uint32_t msPassed)
+ {
++	if(std::getenv("HEROES_GAME_CHAT") && GAME->interface() && GAME->interface()->cingconsole == this && adventureInt)
++		GAME->server().getGameChat().pollGameChat(msPassed);
++
+ 	// Check whether text input is active - we want to keep recent messages visible during this period
+ 	if(isEnteringText())
+ 		return;
+@@ -84,7 +97,7 @@
+ 		ENGINE->windows().totalRedraw(); // FIXME: ingame console has no parent widget set
+ }
+ 
+-void CInGameConsole::addMessageSilent(const std::string & timeFormatted, const std::string & senderName, const std::string & messageText)
++void CInGameConsole::addMessageSilent(const std::string & timeFormatted, const std::string & senderName, const std::string & messageText, int seat)
+ {
+ 	MetaString formatted = MetaString::createFromRawString("[%s] %s: %s");
+ 	formatted.replaceRawString(timeFormatted);
+@@ -100,15 +113,20 @@
+ 	auto splitText = CMessage::breakText(formatted.toString(), maxWidth, FONT_MEDIUM);
+ 
+ 	for(const auto & entry : splitText)
+-		texts.push_back({entry, 0});
++		texts.push_back({entry, 0, seat});
+ 
+ 	while(texts.size() > maxDisplayedTexts)
+ 		texts.erase(texts.begin());
+ }
+ 
+-void CInGameConsole::addMessage(const std::string & timeFormatted, const std::string & senderName, const std::string & messageText)
+-{
+-	addMessageSilent(timeFormatted, senderName, messageText);
++void CInGameConsole::addMessage(const std::string & stamp, const std::string & author, const std::string & text)
++{
++	addMessage(stamp, author, text, -1);
++}
++
++void CInGameConsole::addMessage(const std::string & timeFormatted, const std::string & senderName, const std::string & messageText, int seat)
++{
++	addMessageSilent(timeFormatted, senderName, messageText, seat);
+ 
+ 	ENGINE->windows().totalRedraw(); // FIXME: ingame console has no parent widget set
+ 
+@@ -250,7 +268,7 @@
+ 	int firstEntryToShow = history.size() - entriesToShow;
+ 
+ 	for (int i = firstEntryToShow; i < history.size(); ++i)
+-		addMessageSilent(history[i].dateFormatted, history[i].senderName, history[i].messageText);
++		addMessageSilent(history[i].dateFormatted, history[i].senderName, history[i].messageText, history[i].seat);
+ 
+ 	ENGINE->windows().totalRedraw();
+ }

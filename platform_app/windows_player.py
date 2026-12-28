@@ -87,15 +87,15 @@ def write(name,obj):
     return dest
 def start():
     return dict(game='check-'+uuid.uuid4().hex,rev=0,seat=0,rules=RULES,save='',digest=sha(b''),path=[])
-def process(turn,automatic=False,*,publish=None):
+def process(turn,automatic=False,*,publish=None,chat_folder=None):
     if publish is not None:
         # The hosted client holds the activity lock through acknowledgement.
-        return _process(turn,automatic,publish=publish)
+        return _process(turn,automatic,publish=publish,chat_folder=chat_folder)
     from update_state import activity_lock
     with activity_lock(HOME):
         return _process(turn,automatic)
 
-def _process(turn,automatic=False,*,publish=None):
+def _process(turn,automatic=False,*,publish=None,chat_folder=None):
     game,seat,rev,rules=(turn[k] for k in ('game','seat','rev','rules'))
     if not re.fullmatch('[a-z0-9-]{1,48}',game) or type(rev)!=int or rev<0:raise ValueError('Invalid turn identity.')
     humans=SEATS if rules==RULES else roster.parse(rules)['humans']
@@ -120,7 +120,7 @@ def _process(turn,automatic=False,*,publish=None):
         rev+=1
     solo=len(humans)==1 and publish is not None
     meta,out=session(seat,b or None,test=mode,limit=180 if mode else None,match_rules=rules,
-                     **({'checkpoint':checkpoint} if solo else {}))
+                     **({'checkpoint':checkpoint} if solo else {'chat_folder':chat_folder} if chat_folder else {}))
     if solo and meta is None:return rev
     if not out or meta['digest']!=sha(out):raise ValueError('Export was not confirmed.')
     payload=base64.b64encode(out).decode()

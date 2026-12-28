@@ -1,3 +1,4 @@
+import {chatPanel,chatScript} from './chat-panel.mjs'
 import {form,setup} from './setup.mjs'
 import hota from './hota.json'
 import {style} from './lobby-style.mjs'
@@ -37,11 +38,14 @@ ${form}</div>
 <p class="help">For Horn of the Abyss, everyone needs the same map and VCMI HotA 1.8.005. Use Mods in the Windows app, then choose New game → Horn of the Abyss or Join game.</p>
 <progress id="progress" hidden></progress><div id="downloadState" role="status"></div></section>
 </section></main>
+${chatPanel}
 <script>
 const el=id=>document.getElementById(id),colors=['Red','Blue','Tan','Green','Orange','Purple','Teal','Pink']
 ${artwork}
 let register=false,epoch=0,refreshId=0,lastState=''
+${chatScript}
 function reset(){
+ closeThread();unread.clear()
  epoch++;lastState='';el('account').reset()
  el('dashboard').hidden=true;el('entry').hidden=false;el('games').replaceChildren()
  el('setup').hidden=true;el('join').hidden=true;el('code').value=''
@@ -103,6 +107,8 @@ async function download(){
 async function refresh(background=false){
  const seq=++refreshId,session=epoch
  const state=await(await api('/games')).json()
+ if(session!==epoch)return
+ updateBadges()
  const snapshot=JSON.stringify(state)
  if(background&&snapshot===lastState)return
  const links=await Promise.all(state.games.map(turnLink))
@@ -121,6 +127,10 @@ async function refresh(background=false){
   add(line,'h2',hotaTitles[name]?'HotA · '+hotaTitles[name]:g.room?.scenario?'Local map · '+name.slice(4,12):name)
   if(!waiting)add(line,'small',g.soloDefeat?'Defeat':done?'Match complete':active?'Your turn':'Waiting for '+colors[g.active])
   add(box,'p','Day '+g.day+' · You are '+colors[g.seat]+' · Game '+g.game.slice(0,8))
+  if(g.room?.humans.length!==1){
+   const button=add(box,'button',unread.has(g.game)?'Chat · New messages':'Chat',()=>openThread(g))
+   button.dataset.thread=g.game
+  }
   if(g.room){
    const {humans,choices}=g.room
    const seats=add(box,'div','');seats.className='seats'

@@ -143,7 +143,7 @@ def present(result,*,view=None,limit=None,resolution=(1280,720)):
         raise RuntimeError('Could not show the native result. See '+str(log))
     return log
 
-def session(seat,blob=None,*,test=None,folder=None,limit=None,count=3,view=None,art="auto",delegated=False,scenario=None,match_rules=RULES,resolution=(1280,720),checkpoint=None,solo_until=None):
+def session(seat,blob=None,*,test=None,folder=None,limit=None,count=3,view=None,art="auto",delegated=False,scenario=None,match_rules=RULES,resolution=(1280,720),checkpoint=None,solo_until=None,chat_folder=None):
     map_path,rules=MAP,RULES
     custom=match_rules!=RULES
     dynamic=custom and '|v2:' in match_rules
@@ -201,6 +201,7 @@ def session(seat,blob=None,*,test=None,folder=None,limit=None,count=3,view=None,
     env.update(HEROES_PROFILE=str(folder),HEROES_SEAT=str(seat),HEROES_COUNT=str(count),
                HEROES_SESSION=map_path)
     configure_audio(env,test is not None or delegated or view is not None)
+    if chat_folder and checkpoint is None:env['HEROES_GAME_CHAT']=chat_folder
     if checkpoint is not None:env['HEROES_SOLO']='1'
     if solo_until is not None:env['HA_SOLO_UNTIL']=str(solo_until)
     if not PORTABLE:env['PATH']=r'C:\msys64\ucrt64\bin;'+env['PATH']

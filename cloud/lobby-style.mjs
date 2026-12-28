@@ -1,6 +1,13 @@
 // Same menu geometry and bitmap roles as platform_app/lobby.css.
 // No original game data is served. Optional art variables are set in this browser.
 export const style=`
+#thread{width:min(32rem,94vw);background:var(--panel);color:var(--ink);border:2px solid var(--brass);padding:18px}
+#thread::backdrop{background:#020718cc}
+#messages{height:min(38vh,24rem);overflow:auto;background:#060e20;padding:12px;margin:12px 0;overflow-wrap:anywhere}
+#messages small{text-transform:none;letter-spacing:normal}
+#messages span{display:block;white-space:pre-wrap;font:16px system-ui}
+#compose{display:flex;gap:10px;align-items:center}
+#compose label{flex:1;min-width:0}
 :root{color-scheme:dark;--gold:#ffdc80;--ink:#fff2ce;--muted:#d0d9ec;--panel:#102852;--brass:#b08a52;--side:42vw}
 *{box-sizing:border-box}
 [hidden]{display:none!important}

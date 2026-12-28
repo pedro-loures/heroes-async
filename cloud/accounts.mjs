@@ -1,5 +1,6 @@
 // Hosted accounts. The native client keeps its bearer API. Web sessions use an
 // origin-bound, HttpOnly cookie so the password and token stay out of links.
+import {chat} from './chat.mjs'
 import hosted from './hosted.mjs'
 import {Buffer} from 'node:buffer'
 import {randomBytes,createHash,scryptSync,timingSafeEqual} from 'node:crypto'
@@ -75,6 +76,7 @@ async function browser(req,env,path){
   if(!token)return failure('Sign in first.',401)
   // A cookie can only perform the lobby actions below. Turn uploads still
   // require the original client's explicit credential.
+  if(chatRoute(route))return serveChat(new Request(req,{headers}),env.DB,route)
   const allowed=req.method==='GET'
     ? /^\/(games|matches\/[a-z0-9-]{1,48}\/(history|archive)|windows-setup\/(manifest|source|[0-9]+))$/
     : /^\/(games|invite|join)$/
@@ -82,9 +84,20 @@ async function browser(req,env,path){
   const forwarded=new Request(origin+route,req)
   return hosted.fetch(new Request(forwarded,{headers}),env)
 }
+const chatRoute=path=>path.match(/^\/(?:matches\/([a-z0-9-]{1,48})\/)?chat$/)
+async function serveChat(req,db,path){
+  const token=req.headers.get('Authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1]
+  const user=token && await db.prepare('SELECT player FROM identities WHERE token_hash=? AND expires>unixepoch()').bind(hash(token)).first()
+  if(!user)return failure('Sign in first.',401)
+  const game=chatRoute(path)[1]
+  if(!game && req.method!=='GET')return failure('Unknown action.',405)
+  if(req.method==='POST' && req.headers.get('Origin')!==new URL(req.url).origin)return failure('Request refused.',403)
+  return chat(req,db,user.player,game,new URL(req.url).searchParams)
+}
 export default {async fetch(req,env){
   const path=new URL(req.url).pathname
   try{
+    if(chatRoute(path))return await serveChat(req,env.DB,path)
     if(path.startsWith('/web/'))return await browser(req,env,path)
     if(!path.startsWith('/account/'))return hosted.fetch(req,env)
     return await authenticate(req,env.DB,path,['open','local-test'].includes(env.SIGNUP_MODE))

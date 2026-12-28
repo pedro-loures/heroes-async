@@ -1,5 +1,5 @@
 {
-  "installer": "0871bda011c2ab2fc174b282335fa0921157b2cf4f5776fe077bea86141a7e95",
+  "installer": "c1b6544f4b863fe5f6e5081548466f4f38da38ea1166b9135c9e6ff2f84693ca",
   "revisions": {
     ".": "6901839ae9760dfcd1d5ff2c4aa4ef6968fee752",
     "AI/FuzzyLite": "13b3122f5c353c0389ed4e66041d548c44ec9df6",
@@ -13,8 +13,8 @@
     "AI/Nullkiller2.dll": "802d83a8aa6766d057362d4f808c0edf8874d3d11e879d29fb5e3c60485e3169",
     "AI/StupidAI.dll": "b144a9982736e52d30c61587a6138304b1810ab4d21afc0a8f06677020c335b4",
     "HeroesAsyncDisplay.exe": "4266838833b235a10c2a950ef332dc9e797c9c7516a9394d20211a13def23470",
-    "HeroesAsyncRoster.exe": "02948022fe0a9e8e292e74de130f6bb885cb7ae6419b4a0043f5d083a04dd3b8",
-    "HeroesAsyncTurns.exe": "31cae38964bd665dc1d7b9467e578571ebf78ac6e211d817919c61b17c843151",
+    "HeroesAsyncRoster.exe": "78b595b9ac40e1e0161fa4be3abc190c84b9f7470de41cdfabb75a9fdaf3efdb",
+    "HeroesAsyncTurns.exe": "c16f49f4a1b68e16249ed8e1d3401567150f38ddeac39fbe922b6a1f537785b2",
     "VCMI_lib.dll": "a492eff6ec05d5cb6230040b0d0388300362611d1961e1e3bdea97cc1443fea7",
     "VCMI_launcher.exe": "e96f27c6864ea18c2bc2ceada17138c0a44c9b2467df57cf3d8efc7e29ee2414",
     "HeroesAsyncPicker.exe": "c5daa8f1b5ff19c0051f8b8f2339661ae39c5de7d20bcaca9195f9e2071d55d0",

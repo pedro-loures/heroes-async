@@ -1,0 +1,31 @@
+--- a/client/CServerHandler.cpp
++++ b/client/CServerHandler.cpp
+@@ -909,9 +909,17 @@
+ 	while(!settings["session"]["headless"].Bool() && !ENGINE->windows().topWindow<CLobbyScreen>())
+ 		std::this_thread::sleep_for(std::chrono::milliseconds(50));
+ 
+-	while(!mi || mapInfo->fileURI != mi->fileURI)
+-	{
+-		setMapInfo(mapInfo);
++	// Network callbacks replace the whole lobby state under interfaceMutex.
++	// Wait for the selected map to be acknowledged without flooding the lobby.
++	for(int attempt = 0; ; ++attempt)
++	{
++		{
++			std::scoped_lock lock(ENGINE->interfaceMutex);
++			if(mi && mapInfo->fileURI == mi->fileURI)
++				break;
++			if(attempt % 20 == 0)
++				setMapInfo(mapInfo);
++		}
+ 		std::this_thread::sleep_for(std::chrono::milliseconds(50));
+ 	}
+ 	// "Click" on color to remove us from it
+@@ -924,6 +932,7 @@
+ 	{
+ 		try
+ 		{
++			std::scoped_lock lock(ENGINE->interfaceMutex);
+ 			sendStartGame();
+ 			break;
+ 		}

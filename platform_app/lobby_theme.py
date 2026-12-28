@@ -11,6 +11,7 @@ BRASS='#bd9953'
 DARK='#060e20'
 LEATHER='#432814'
 GILT='#e4bc70'
+SEAT_COLORS=('#d82922','#265aff','#c3996a','#279749','#fd8524','#b64bda','#16b9b3','#f09fc0')
 
 
 def _photo(root,key,data):

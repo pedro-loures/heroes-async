@@ -89,6 +89,10 @@ class Client:
         if os.name=='nt' and self.folder.drive.endswith(':'):
             self.folder=type(self.folder)('\\\\?\\'+str(self.folder.resolve()))
         self.folder.mkdir(parents=True, exist_ok=True)
+        import game_chat
+        game_chat.retry(self)
+        try:self.unread=set(json.loads(self.fetch('/chat')[0]))
+        except (Offline,ValueError):self.unread=set()
         return state
 
     def pending(self, g):
@@ -254,6 +258,134 @@ def launch_manager(parent,*,hota=False,mod_id=None):
     except (KeyError,TypeError,ValueError,OSError):
         messagebox.showerror('Mods','Install the latest Heroes Async Windows setup to open Mods.',parent=parent)
 
+def show_chat(parent,client,game,names):
+    """Keep chat requests off the UI thread and independent of the turn queue."""
+    import tkinter as tk
+    from tkinter import ttk
+    from tkinter.scrolledtext import ScrolledText
+    from queue import Queue,Empty
+    from threading import Thread
+    from datetime import datetime
+
+    path='/matches/'+game['game']+'/chat'
+    box=tk.Toplevel(parent)
+    box.title('Game chat · '+game['game'][:8])
+    box.transient(parent)
+    box.grab_set()
+    import lobby_theme as theme
+    colors=('#ff9285','#86bcff','#edc797','#88df9a','#ffaf64','#de9aff','#5de2d9','#ffacd1')
+    box.configure(bg=theme.BLUE,highlightthickness=2,highlightbackground=theme.BRASS,highlightcolor=theme.GOLD)
+    head=tk.Frame(box,bg=theme.NAVY,padx=18,pady=12)
+    head.pack(fill='x')
+    flag=tk.Canvas(head,width=28,height=44,bg=theme.NAVY,highlightthickness=0)
+    flag.pack(side='left',padx=(0,12))
+    flag.create_polygon(3,5,24,5,24,39,14,31,3,39,outline=theme.GILT)
+    flag.itemconfigure(1,fill=('#b12b24','#265aff','#c3996a','#279749','#fd8524','#b64bda','#16b9b3','#f09fc0')[game['seat']])
+    flag.create_line(0,4,28,4,fill=theme.GOLD,width=3)
+    older=ttk.Button(head,text='Earlier messages',command=lambda:request_page(first))
+    older.pack(side='right')
+    tk.Label(head,text='Game chat',fg=theme.GOLD,bg=theme.NAVY,font=('Georgia',19,'bold')).pack(anchor='w')
+    identity=tk.StringVar(box,value='Game '+game['game'][:8])
+    tk.Label(head,textvariable=identity,wraplength=300,justify='left',
+             fg=theme.INK,bg=theme.NAVY,font=('Georgia',10)).pack(anchor='w')
+    tk.Frame(box,bg=theme.BRASS,height=1).pack(fill='x')
+    ttk.Label(box,text='Only players in this game can read the chat, including friends who join later.',
+              wraplength=480,font=('Georgia',10)).pack(anchor='w',padx=18,pady=10)
+    log=ScrolledText(box,width=56,height=15,wrap='word',state='disabled',
+                     bg=theme.DARK,fg=theme.INK,font=('Georgia',11),padx=14,pady=10,
+                     relief='flat',highlightthickness=1,highlightbackground=theme.BRASS,
+                     highlightcolor=theme.GOLD,selectbackground=theme.BLUE)
+    log.pack(fill='both',expand=True,padx=16)
+    log.vbar.pack_forget()
+    ttk.Style(box).configure('Chat.Vertical.TScrollbar',background=theme.LEATHER,
+                             troughcolor=theme.NAVY,arrowcolor=theme.GOLD)
+    scroll=ttk.Scrollbar(log.frame,command=log.yview,style='Chat.Vertical.TScrollbar')
+    scroll.pack(side='right',fill='y',before=log._w)
+    log.config(yscrollcommand=scroll.set)
+    for seat,color in enumerate(colors):
+        log.tag_configure(str(seat),foreground=color,font=('Georgia',11,'bold'),spacing1=5,spacing3=3)
+    log.tag_configure('time',foreground='#acbddb',font=('Georgia',9))
+    log.tag_configure('body',spacing2=3,spacing3=10)
+    status=ttk.Label(box,text='Loading messages…',font=('Georgia',9))
+    status.pack(anchor='w',padx=16)
+    bar=ttk.Frame(box)
+    bar.pack(fill='x',padx=16,pady=(0,15))
+    draft=ttk.Entry(bar,font=('Georgia',11))
+    draft.pack(side='left',fill='both',expand=True)
+    draft.focus_set()
+    send=ttk.Button(bar,text='Send',style='Gold.TButton',command=lambda:request_page(send_now=True))
+    send.pack(side='left',padx=8)
+    ttk.Button(bar,text='Close',command=box.destroy).pack(side='left')
+    draft.bind('<Return>',lambda event:send.invoke())
+    queue=Queue()
+    first=last=seen=0
+    pending=timer=None
+    more=False
+
+    def request_page(before=0,send_now=False):
+        nonlocal pending,timer
+        if send_now:
+            body=draft.get().strip()
+            if not body or len(body.encode('utf-16-le'))>2000:
+                status.config(text='Enter a message of up to 1,000 characters.')
+                return
+            if not pending or pending['body']!=body:
+                pending=dict(body=body,nonce=str(uuid.uuid4()))
+            draft.config(state='disabled')
+            status.config(text='Sending…')
+        if timer:box.after_cancel(timer)
+        send.config(state='disabled')
+        older.config(state='disabled')
+        def work():
+            try:
+                if send_now:client.fetch(path,json.dumps(pending).encode())
+                if last>seen:client.fetch(path,json.dumps(dict(seen=last)).encode())
+                page=json.loads(client.fetch(path+('?before='+str(before) if before else '?after='+str(last) if last else ''))[0])
+                queue.put(page)
+            except (Offline,ValueError,OSError):queue.put(None)
+        Thread(target=work,daemon=True).start()
+        box.after(60,finish,before,send_now)
+
+    def finish(before,send_now):
+        nonlocal first,last,seen,pending,more,timer
+        try:page=queue.get_nowait()
+        except Empty:
+            box.after(60,finish,before,send_now)
+            return
+        if send_now:draft.config(state='normal')
+        send.config(state='normal')
+        if page is None:
+            status.config(text='Delivery unconfirmed. Press Send to retry.' if pending else 'Chat unavailable. Retrying…')
+        else:
+            seen=last
+            identity.set("Game "+game["game"][:8]+"   ·   "+page.get("username","You"))
+            if send_now:
+                pending=None
+                draft.delete(0,'end')
+                draft.focus_set()
+            rows=[m for m in page['messages'] if before or m['id']>last]
+            if before or not last:
+                more=page['older']
+                if rows:first=rows[0]['id']
+            if rows:
+                log.config(state='normal')
+                log.mark_set('message','1.0' if before else 'end-1c')
+                for m in rows:
+                    author=m.get('username') or 'Player '+str(m['seat']+1)
+                    if m['seat']==game['seat']:author+=' (you)'
+                    when=datetime.fromtimestamp(m['sent'])
+                    stamp=when.strftime('%H:%M' if when.date()==datetime.now().date() else '%d %b %Y  %H:%M')
+                    log.insert('message',author,str(m['seat']),' · '+stamp+'\n','time',m['body']+'\n','body')
+                log.see('1.0' if before else 'end')
+                log.config(state='disabled')
+                if not before:last=rows[-1]['id']
+            if not pending:status.config(text='' if last else 'No messages yet. Say hello!')
+        older.config(state='normal' if more else 'disabled')
+        timer=box.after(100 if last>seen and page else 5000,request_page)
+
+    request_page()
+    parent.wait_window(box)
+
 def lobby(root,process,setup,names,*,standalone=False,account=None,on_signout=None,launch_id=None):
     import tkinter as tk
     from tkinter import ttk,simpledialog
@@ -383,6 +515,7 @@ def lobby(root,process,setup,names,*,standalone=False,account=None,on_signout=No
             key=room.get('map','Arrogance')
             label=titles.get(key,'Local map')+' · '+key[4:12] if key.startswith('map-') else key
             if len(room.get('humans',[]))==1:label='Solo · '+label
+            if account and g['game'] in getattr(client,'unread',set()):label='New chat · '+label
             games.insert('end',f"{label}  ·  {g['game'][:8]}  ·  Day {g['day']}  ·  {names[g['seat']]}  ·  {status}")
             if status=='Your turn':games.itemconfig('end',fg=theme.GOLD)
             if prev==g['game'] or (pick is None and status=='Your turn'):pick=i
@@ -411,6 +544,9 @@ def lobby(root,process,setup,names,*,standalone=False,account=None,on_signout=No
     def choose(event=None):
         sel = games.curselection()
         g = rows[sel[0]] if sel else None
+        if account:
+            multiplayer=g and len((g.get('room') or {}).get('humans',[]))!=1
+            chat_button.config(state='normal' if multiplayer and not busy else 'disabled')
         problem=problems.get(g['game']) if g else None
         play.config(state='normal' if not busy and g and not problem and g['active']==g['seat'] else 'disabled')
         waiting=g and None in (g.get('room') or {}).get('choices',[])
@@ -448,6 +584,16 @@ def lobby(root,process,setup,names,*,standalone=False,account=None,on_signout=No
         finally:
             if not standalone:win.grab_set()
             reload_games()
+
+    def open_chat():
+        nonlocal due
+        if busy or not games.curselection():return
+        game=rows[games.curselection()[0]]
+        if due:win.after_cancel(due)
+        due=None
+        show_chat(win,client,game,names)
+        if not standalone:win.grab_set()
+        reload_games()
 
     def copy_code():
         sel=games.curselection()
@@ -517,7 +663,13 @@ def lobby(root,process,setup,names,*,standalone=False,account=None,on_signout=No
             reload_games()
             return
         def run():
-            client.play(g,process)
+            if account and len((g.get('room') or {}).get('humans',[]))!=1:
+                import game_chat
+                from functools import partial
+                with game_chat.session(client,g['game']) as folder:
+                    client.play(g,partial(process,chat_folder=folder))
+            else:
+                client.play(g,process)
             return client.refresh()
         start(run,'Opening your turn. End Turn saves locally and submits automatically.')
 
@@ -560,6 +712,10 @@ def lobby(root,process,setup,names,*,standalone=False,account=None,on_signout=No
     map_button=ttk.Button(map_actions,text='Maps',command=manage_maps)
     map_button.pack(side='left')
     buttons=(login,check,play,refresh,create,invite,copy,close,map_button)
+    if account:
+        chat_button=ttk.Button(map_actions,text='Chat',command=open_chat,state='disabled')
+        chat_button.pack(side='left',padx=(6,0))
+        buttons+=(chat_button,)
     if not engine.MAC:
         mods=ttk.Button(map_actions,text='Mods',command=lambda:open_mods(win))
         mods.pack(side='left',padx=(6,0))

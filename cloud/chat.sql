@@ -1,0 +1,3 @@
+CREATE TABLE IF NOT EXISTS chat_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, game TEXT NOT NULL, seat INTEGER NOT NULL, nonce TEXT NOT NULL, body TEXT NOT NULL, sent INTEGER NOT NULL DEFAULT (unixepoch()), UNIQUE(game,seat,nonce));
+CREATE INDEX IF NOT EXISTS chat_thread ON chat_messages(game,id);
+CREATE TABLE IF NOT EXISTS chat_reads (game TEXT NOT NULL, player TEXT NOT NULL, seen INTEGER NOT NULL, PRIMARY KEY(game,player));
