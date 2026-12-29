@@ -91,9 +91,13 @@ class Client:
         self.folder.mkdir(parents=True, exist_ok=True)
         import game_chat
         game_chat.retry(self)
-        try:self.unread=set(json.loads(self.fetch('/chat')[0]))
-        except (Offline,ValueError):self.unread=set()
+        if not engine.MAC:
+            self.read_chat_badges()
         return state
+
+    def read_chat_badges(self):
+        try:self.unread=set(json.loads(self.fetch('/chat')[0]))
+        except (Offline,ValueError,TypeError,OSError):self.unread=set()
 
     def pending(self, g):
         if not re.fullmatch('[a-z0-9-]{1,48}', g['game']):
@@ -189,6 +193,8 @@ class Client:
                     engine.record('Pending turn failed',exc)
                     problems[g['game']]=str(exc)
         if sent:state=self.games()
+        # On Mac, finish pending turn delivery before requesting optional badges.
+        if engine.MAC:self.read_chat_badges()
         state['problems']=problems
         return state
 
@@ -277,11 +283,12 @@ def show_chat(parent,client,game,names):
     box.configure(bg=theme.BLUE,highlightthickness=2,highlightbackground=theme.BRASS,highlightcolor=theme.GOLD)
     head=tk.Frame(box,bg=theme.NAVY,padx=18,pady=12)
     head.pack(fill='x')
-    flag=tk.Canvas(head,width=28,height=44,bg=theme.NAVY,highlightthickness=0)
-    flag.pack(side='left',padx=(0,12))
-    flag.create_polygon(3,5,24,5,24,39,14,31,3,39,outline=theme.GILT)
-    flag.itemconfigure(1,fill=('#b12b24','#265aff','#c3996a','#279749','#fd8524','#b64bda','#16b9b3','#f09fc0')[game['seat']])
-    flag.create_line(0,4,28,4,fill=theme.GOLD,width=3)
+    if not engine.MAC:
+        flag=tk.Canvas(head,width=28,height=44,bg=theme.NAVY,highlightthickness=0)
+        flag.pack(side='left',padx=(0,12))
+        flag.create_polygon(3,5,24,5,24,39,14,31,3,39,outline=theme.GILT)
+        flag.itemconfigure(1,fill=('#b12b24','#265aff','#c3996a','#279749','#fd8524','#b64bda','#16b9b3','#f09fc0')[game['seat']])
+        flag.create_line(0,4,28,4,fill=theme.GOLD,width=3)
     older=ttk.Button(head,text='Earlier messages',command=lambda:request_page(first))
     older.pack(side='right')
     tk.Label(head,text='Game chat',fg=theme.GOLD,bg=theme.NAVY,font=('Georgia',19,'bold')).pack(anchor='w')
@@ -338,9 +345,16 @@ def show_chat(parent,client,game,names):
         older.config(state='disabled')
         def work():
             try:
-                if send_now:client.fetch(path,json.dumps(pending).encode())
+                if send_now:
+                    response=client.fetch(path,json.dumps(pending).encode())
+                    if engine.MAC:
+                        ack=json.loads(response[0])
+                        if not isinstance(ack,dict) or not ack.get('ok') or not ack.get('id'):
+                            raise ValueError('Missing chat confirmation')
                 if last>seen:client.fetch(path,json.dumps(dict(seen=last)).encode())
                 page=json.loads(client.fetch(path+('?before='+str(before) if before else '?after='+str(last) if last else ''))[0])
+                if engine.MAC and (not isinstance(page,dict) or not isinstance(page.get('messages'),list)):
+                    raise ValueError('Invalid chat history')
                 queue.put(page)
             except (Offline,ValueError,OSError):queue.put(None)
         Thread(target=work,daemon=True).start()
@@ -589,11 +603,13 @@ def lobby(root,process,setup,names,*,standalone=False,account=None,on_signout=No
         nonlocal due
         if busy or not games.curselection():return
         game=rows[games.curselection()[0]]
-        if due:win.after_cancel(due)
-        due=None
+        # Keep Mac lobby polling while the chat dialog owns the keyboard.
+        if not engine.MAC:
+            if due:win.after_cancel(due)
+            due=None
         show_chat(win,client,game,names)
         if not standalone:win.grab_set()
-        reload_games()
+        if not busy:reload_games()
 
     def copy_code():
         sel=games.curselection()
