@@ -17,6 +17,17 @@ async function serve(req,env){
   if(req.method==='POST' && req.headers.get('Origin')!==url.origin)return json({error:'Invalid origin'},403)
   const who=await db.prepare('SELECT player FROM identities WHERE token_hash=? AND expires>unixepoch()').bind(await digest(key)).first()
   if(!who)return json({error:'Invalid or expired account key'},403)
+  const linux=url.pathname.match(/^\/linux-setup\/(manifest|source|[0-9]{1,2})$/)
+  if(linux && req.method==='GET'){
+    if(!env.ASSETS)return json({error:'Linux download unavailable.'},503)
+    const name=linux[1]==='source'?'source.zip':linux[1]==='manifest'?'manifest.json':'part-'+linux[1]+'.bin'
+    const asset=await env.ASSETS.fetch(new URL('/linux-'+name,url.origin).href)
+    if(asset.status!==200)return json({error:'Linux download unavailable.'},503)
+    if(linux[1]==='source')return new Response(asset.body,{headers:{
+      'Content-Type':'application/zip','Content-Disposition':'attachment; filename="Heroes-Async-Linux-Source.zip"',
+      'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}})
+    return new Response(asset.body,{headers:{'Content-Type':linux[1]==='manifest'?'application/json':'application/octet-stream','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}})
+  }
   const part=url.pathname.match(/^\/windows-setup\/(manifest|source|[0-9]{1,2})$/)
   if(part && req.method==='GET'){
     if(!env.ASSETS)return json({error:'Windows setup is not available yet.'},503)
@@ -29,7 +40,7 @@ async function serve(req,env){
     return new Response(asset.body,{headers:{'Content-Type':filename.endsWith('.json')?'application/json':'application/octet-stream',
       'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}})
   }
-  if(['/games','/invite','/join'].includes(url.pathname))return lobby(req,db,who.player,url.pathname)
+  if(['/games','/invite','/join'].includes(url.pathname))return lobby(req,db,who.player,url.pathname,env.webLobby===true)
   return relay.fetch(req,{DB:db,SAVES:parts(db),roster})
 }
 export default {async fetch(req,env){

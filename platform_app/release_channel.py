@@ -1,5 +1,6 @@
 """Stable launcher only. Publisher settings are embedded when building a release."""
 from pathlib import Path
+import json
 import re
 import tempfile
 import time
@@ -12,12 +13,40 @@ from update_state import exclusive
 REPOSITORY = ''
 PUBLIC_KEY = b''
 LAUNCHER = 1
+BASE_SEQUENCE = 0
 
 
 def fetch(name):
     if not re.fullmatch(r'[\w-]+/[\w.-]+', REPOSITORY):
         raise ValueError('No release channel configured.')
     return urlopen(f'https://github.com/{REPOSITORY}/releases/latest/download/{name}',timeout=15)
+
+
+def windows_release():
+    # Published Alphamigos builds include prereleases. Ignore unrelated releases
+    # and never follow an arbitrary asset URL supplied by the listing.
+    if REPOSITORY != 'pedro-loures/heroes-async':
+        raise ValueError('Unknown Windows publisher.')
+    with urlopen(f'https://api.github.com/repos/{REPOSITORY}/releases?per_page=30',timeout=15) as stream:
+        raw = stream.read(4194305)
+    if len(raw)>4194304:
+        raise ValueError('Release index too large.')
+    candidates = []
+    for release in json.loads(raw):
+        tag = release['tag_name']
+        if (release['draft'] is not False or not release['published_at']
+                or not re.fullmatch(r'alphamigos(?:-[A-Za-z0-9._-]+)?',tag)):
+            continue
+        names = {a['name'] for a in release['assets'] if a['state']=='uploaded'}
+        if {'catalog.json','catalog.sig'} <= names and any(
+                re.fullmatch(r'app-[0-9a-f]{64}\.zip',n) for n in names):
+            candidates.append((release['published_at'],release['id'],tag))
+    if not candidates:
+        raise ValueError('No published Windows update catalog.')
+    tag = max(candidates)[2]
+    def asset(name):
+        return urlopen(f'https://github.com/{REPOSITORY}/releases/download/{tag}/{name}',timeout=15)
+    return asset
 
 
 def replace(path, data):
@@ -57,9 +86,10 @@ class Channel:
 
     def check(self, active):
         self.offer = None
-        with fetch('catalog.json') as stream:
+        asset = windows_release() if self.target.system=='Windows' and REPOSITORY else fetch
+        with asset('catalog.json') as stream:
             raw = stream.read(1048577)
-        with fetch('catalog.sig') as stream:
+        with asset('catalog.sig') as stream:
             receipt = stream.read(65)
         if len(receipt)!=64:
             raise ValueError('Invalid signature.')
@@ -69,16 +99,20 @@ class Channel:
             replace(self.watermark,str(revision).encode())
         pkg = available(packages,self.target,active,LAUNCHER)
         if pkg:
-            self.offer = pkg,receipt
+            self.offer = pkg,receipt,asset
             return pkg.build.digest
 
     def download(self, digest):
         if not self.offer or self.offer[0].build.digest!=digest:
             raise ValueError('Check for updates again.')
-        pkg,receipt = self.offer
+        pkg,receipt,asset = self.offer
         self.verify(receipt)
-        with fetch('app-'+digest+'.zip') as stream:
+        with asset('app-'+digest+'.zip') as stream:
             stage(pkg,stream,self.home,self.target,LAUNCHER,requested=True)
         self.verify(receipt)
         replace(self.folder/(digest+'.receipt'),receipt)
         return pkg.build
+
+REPOSITORY = 'pedro-loures/heroes-async'
+PUBLIC_KEY = b'\xce I\x93HMTxsH\xebR\x9c\xfd\xd4s~\xd7\xd2J\x0c\xf7R\x82,\x076\x93\x9b\xceu\xa3'
+BASE_SEQUENCE = 2

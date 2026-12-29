@@ -143,7 +143,7 @@ static int installReviewed(MainWindow & window,bool test,const ReviewedMod & mod
     return fail(27,"Could not download "+mod.title+". Check your connection and try again later.");
 }
 
-__attribute__((used)) static const char modVerifyVersion[]="HA-mod-verify-v1";
+__attribute__((used)) static const char modVerifyVersion[]="HA-mod-verify-v2";
 
 int main(int argc,char ** argv)
 {
@@ -196,8 +196,18 @@ int main(int argc,char ** argv)
     }
     window.statusBar()->showMessage("Browse and install catalog mods here. Mods stay separate from your Heroes Async matches.");
     if(verify){
-        for(const auto & id:app.arguments().mid(verifyIndex+2))
-            if(!view->isModEnabled(id))return 31;
+        QStringList active;
+        for(const auto & argument:app.arguments().mid(verifyIndex+2)){
+            const bool optional=argument.startsWith("?");
+            const auto id=optional ? argument.mid(1) : argument;
+            const bool enabled=view->isModEnabled(id);
+            if(!optional && !enabled)return 31;
+            if(enabled)active.push_back(id);
+        }
+        QSaveFile report(profile+"/resolved-mods.txt");
+        if(!report.open(QIODevice::WriteOnly))return 32;
+        report.write(active.join("\n").toUtf8());
+        if(!report.commit())return 33;
         return 0;
     }
     for(const auto & arg:app.arguments().mid(1)){

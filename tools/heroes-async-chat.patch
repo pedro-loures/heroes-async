@@ -230,3 +230,21 @@
  
  	ENGINE->windows().totalRedraw();
  }
+diff --git a/client/CPlayerInterface.cpp b/client/CPlayerInterface.cpp
+--- a/client/CPlayerInterface.cpp
++++ b/client/CPlayerInterface.cpp
+@@ -399,5 +399,14 @@
+ 
++		// A resumed map can already be active for another hotseat interface.
++		// Move keyboard input and chat polling to the seat taking this turn.
++		if(std::getenv("HEROES_GAME_CHAT") && adventureInt && adventureInt->isActive())
++		{
++			if(auto * previous = GAME->interface(); previous && previous != this)
++				previous->cingconsole->deactivate();
++			cingconsole->pos = adventureInt->pos;
++			cingconsole->activate();
++		}
+ 		GAME->setInterfaceInstance(this);
+ 
+ 		NotificationHandler::notify("Your turn");
+ 		if(!std::getenv("HEROES_SESSION") && settings["general"]["startTurnAutosave"].Bool())

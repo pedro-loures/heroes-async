@@ -1,0 +1,141 @@
+diff --git a/client/CServerHandler.cpp b/client/CServerHandler.cpp
+--- a/client/CServerHandler.cpp
++++ b/client/CServerHandler.cpp
+@@ -890,7 +890,7 @@
+ 	if(std::getenv("HEROES_SESSION"))
+ 	{
+ 		localPlayerNames.clear();
+-		for(int i=0; i<std::clamp(std::atoi(std::getenv("HEROES_COUNT") ? std::getenv("HEROES_COUNT") : "3"),2,8); ++i)
++		for(int i=0; i<std::clamp(std::atoi(std::getenv("HEROES_COUNT") ? std::getenv("HEROES_COUNT") : "3"),1,8); ++i)
+ 			localPlayerNames.push_back("Player " + std::to_string(i+1));
+ 		hotseatMode = true;
+ 		loadMode = ELoadMode::MULTI;
+diff --git a/server/CGameHandler.cpp b/server/CGameHandler.cpp
+--- a/server/CGameHandler.cpp
++++ b/server/CGameHandler.cpp
+@@ -3022,6 +3022,17 @@
+ 	if(!destArtifact)
+ 		COMPLAIN_RET("assembleArtifacts: there is no such artifact instance!");
+ 
++	// A verified modded map may prohibit both assembly and disassembly of
++	// specific combination artifacts. Classic sessions do not set this value.
++	if(const char * restricted = std::getenv("HEROES_BLOCK_COMBINATIONS"))
++	{
++		const auto requested = assemble ? assembleTo.getNum() : destArtifact->getTypeId().getNum();
++		std::istringstream ids(restricted);
++		for(int id; ids >> id;)
++			if(id == requested)
++				COMPLAIN_RET("This map does not allow changing this combination artifact.");
++	}
++
+ 	const auto dstLoc = ArtifactLocation(hero->id, artifactSlot);
+ 	if(assemble)
+ 	{
+@@ -3733,6 +3744,15 @@
+ 		}
+ 		else
+ 		{
++			// There is no next human turn after a solo loss. Archive the
++			// eliminated player's state before the AI can continue alone.
++			if(p->human && std::getenv("HEROES_SOLO") && std::getenv("HEROES_ARCHIVE"))
++			{
++				save("Saves/Final", PlayerColor::NEUTRAL);
++				logGlobal->info("ASYNC SOLO DEFEAT CLOSED %d", player.getNum());
++				gameServer().setState(EServerState::SHUTDOWN);
++				return;
++			}
+ 			//copy heroes vector to avoid iterator invalidation as removal change PlayerState
+ 			auto hlp = p->getHeroes();
+ 			for (const auto * h : hlp) //eliminate heroes
+diff --git a/server/processors/HeroPoolProcessor.cpp b/server/processors/HeroPoolProcessor.cpp
+--- a/server/processors/HeroPoolProcessor.cpp
++++ b/server/processors/HeroPoolProcessor.cpp
+@@ -159,6 +159,18 @@
+ 	if (!playerState && gameHandler->complain("Invalid player!"))
+ 		return false;
+ 
++	// Heroes Async supplies this only for a verified modded map.  Re-derived
++	// on every turn, so the restriction also applies after loading a save.
++	if(const char * mask = std::getenv("HEROES_BLOCK_RECRUITMENT"))
++	{
++		const auto color = player.getNum();
++		if(color >= 0 && color < 8 && (std::atoi(mask) & (1 << color)))
++		{
++			gameHandler->complain("This map does not allow this player to hire heroes.");
++			return false;
++		}
++	}
++
+ 	if (playerState->resources[EGameResID::GOLD] < GameConstants::HERO_GOLD_COST && gameHandler->complain("Not enough gold for buying hero!"))
+ 		return false;
+ 
+diff --git a/server/processors/NewTurnProcessor.cpp b/server/processors/NewTurnProcessor.cpp
+--- a/server/processors/NewTurnProcessor.cpp
++++ b/server/processors/NewTurnProcessor.cpp
+@@ -36,6 +36,7 @@
+ #include "../../lib/texts/CGeneralTextHandler.h"
+ 
+ #include <vstd/RNG.h>
++#include <boost/filesystem/fstream.hpp>
+ 
+ NewTurnProcessor::NewTurnProcessor(CGameHandler * gameHandler)
+ 	:gameHandler(gameHandler)
+@@ -81,6 +82,23 @@
+ 
+ void NewTurnProcessor::handleTownEvents(const CGTownInstance * town)
+ {
++	if(std::getenv("HA_TOWN_RULE_TRACE") && std::getenv("HEROES_TOWN_EVENT_RULES"))
++	{
++		#ifdef _WIN32
++		const auto * path=_wgetenv(L"HEROES_TOWN_EVENT_RULES");
++		if(!path)throw std::runtime_error("Missing verified town-event rules");
++		boost::filesystem::ifstream rules{boost::filesystem::path(path)};
++		#else
++		boost::filesystem::ifstream rules{boost::filesystem::path(std::getenv("HEROES_TOWN_EVENT_RULES"))};
++		#endif
++		int x,y,z,index,faction,building;
++		while(rules >> x >> y >> z >> index >> faction >> building)
++		{
++			const BuildingID id(building);
++			if(town->pos.x==x && town->pos.y==y && town->pos.z==z && town->getFactionID().getNum()==faction)
++				logGlobal->info("HA TOWN RULE STATE %d %d %d %d event=%d faction=%d building=%d exists=%d built=%d",gameHandler->gameState().day,x,y,z,index,faction,building,int(town->getTown()->buildings.count(id)!=0),int(town->hasBuilt(id)));
++		}
++	}
+ 	for (auto const & event : town->events)
+ 	{
+ 		if (!event.occursToday(gameHandler->gameState().day))
+@@ -118,6 +136,34 @@
+ 				gameHandler->buildStructure(town->id, i, true);
+ 				iw.components.emplace_back(ComponentType::BUILDING, BuildingTypeUniqueID(town->getFactionID(), i));
+ 			}
++		}
++
++		// Heroes Async supplies verified faction-specific H3M event buildings
++		// separately because the pinned loader discards that map field.
++		if([[maybe_unused]] const char * ruleFile=std::getenv("HEROES_TOWN_EVENT_RULES"))
++		{
++			#ifdef _WIN32
++			const auto * wideRuleFile=_wgetenv(L"HEROES_TOWN_EVENT_RULES");
++			if(!wideRuleFile)throw std::runtime_error("Missing verified town-event rules");
++			boost::filesystem::ifstream rules{boost::filesystem::path(wideRuleFile)};
++			#else
++			boost::filesystem::ifstream rules{boost::filesystem::path(ruleFile)};
++			#endif
++			if(!rules)throw std::runtime_error("Missing verified town-event rules");
++			const auto eventIndex=static_cast<int>(&event-town->events.data());
++			int x,y,z,index,faction,building;
++			while(rules >> x >> y >> z >> index >> faction >> building)
++			{
++				const BuildingID id(building);
++				if(town->pos.x!=x || town->pos.y!=y || town->pos.z!=z || index!=eventIndex ||
++				   town->getFactionID().getNum()!=faction || !town->getTown()->buildings.count(id) || town->hasBuilt(id))
++					continue;
++				gameHandler->buildStructure(town->id,id,true);
++				if(std::getenv("HA_TOWN_RULE_TRACE"))
++					logGlobal->info("HA TOWN RULE APPLIED %d %d %d %d event=%d faction=%d building=%d built=%d",gameHandler->gameState().day,x,y,z,index,faction,building,int(town->hasBuilt(id)));
++				iw.components.emplace_back(ComponentType::BUILDING,BuildingTypeUniqueID(town->getFactionID(),id));
++			}
++			if(!rules.eof())throw std::runtime_error("Invalid verified town-event rules");
+ 		}
+ 
+ 		if (!event.creatures.empty())

@@ -1,24 +1,46 @@
 {
-  "name": "heroes-async-stage-a",
-  "main": "accounts.mjs",
-  "compatibility_date": "2025-06-01",
-  "compatibility_flags": ["nodejs_compat"],
-  "workers_dev": true,
-  "preview_urls": false,
   "assets": {
-    "directory": "./local/web-setup",
     "binding": "ASSETS",
+    "directory": "./local/web-setup",
     "run_worker_first": true
   },
-  "vars": {"SIGNUP_MODE": "open", "SAVE_RETENTION": "off"},
-  "triggers": {"crons":["*/5 * * * *"]},
+  "compatibility_date": "2025-06-01",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "heroes-async-stage-a",
-      "database_id": "REPLACE_WITH_YOUR_D1_ID"
+      "database_id": "REPLACE_WITH_YOUR_D1_ID",
+      "database_name": "heroes-async-example"
     }
   ],
-  "durable_objects": {"bindings":[{"name":"LIVE_REPORTS","class_name":"LiveReports"}]},
-  "migrations": [{"tag":"live-reports-v1","new_sqlite_classes":["LiveReports"]}]
+  "durable_objects": {
+    "bindings": [
+      {
+        "class_name": "LiveReports",
+        "name": "LIVE_REPORTS"
+      }
+    ]
+  },
+  "main": "accounts.mjs",
+  "migrations": [
+    {
+      "new_sqlite_classes": [
+        "LiveReports"
+      ],
+      "tag": "live-reports-v1"
+    }
+  ],
+  "name": "heroes-async-example",
+  "preview_urls": false,
+  "triggers": {
+    "crons": []
+  },
+  "vars": {
+    "SAVE_RETENTION": "off",
+    "SIGNUP_MODE": "closed",
+    "WINDOWS_UPDATE_SHA256": "e355e3aaf2fc0f1804a6779dd36dbf30b0c2114b7ec96eb486f2ca98581eae43"
+  },
+  "workers_dev": false
 }

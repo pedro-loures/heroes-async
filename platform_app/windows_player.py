@@ -11,7 +11,15 @@ def digest(path):
 def verify():
     if not PORTABLE:raise ValueError('Extract the entire Windows player ZIP first.')
     files=json.loads((RUNTIME_ROOT/'runtime.json').read_text())
-    if sys.platform=='darwin':
+    if sys.platform=='linux':
+        prefix='runtime/linux-x86_64/'
+        files={k:v for k,v in files.items() if k.startswith(prefix)}
+        if (prefix+'vcmiclient' not in files or
+                (RUNTIME_ROOT/'engine-id.txt').read_text()!=RULES.partition(':')[0]):
+            raise ValueError('This Linux installation needs the original game engine. Reinstall Heroes Async.')
+        if not os.access(RUNTIME_ROOT/prefix/'vcmiclient',os.X_OK):
+            raise ValueError('The game cannot start. Reinstall Heroes Async.')
+    elif sys.platform=='darwin':
         import platform
         prefix='runtime/'+platform.machine()+'/Contents/'
         files={k:v for k,v in files.items() if k.startswith(prefix)}
@@ -42,7 +50,7 @@ def configure(source):
     from update_state import activity_lock
     import tempfile
     with activity_lock(HOME):
-        if sys.platform != 'darwin' or DATA.exists():
+        if sys.platform not in ('darwin','linux') or DATA.exists():
             return _configure(source,DATA)
         DATA.parent.mkdir(parents=True,exist_ok=True)
         with tempfile.TemporaryDirectory(dir=DATA.parent) as tmp:
@@ -87,15 +95,15 @@ def write(name,obj):
     return dest
 def start():
     return dict(game='check-'+uuid.uuid4().hex,rev=0,seat=0,rules=RULES,save='',digest=sha(b''),path=[])
-def process(turn,automatic=False,*,publish=None,chat_folder=None):
+def process(turn,automatic=False,*,publish=None,chat_folder=None,preferences=None,last_settings=None):
     if publish is not None:
         # The hosted client holds the activity lock through acknowledgement.
-        return _process(turn,automatic,publish=publish,chat_folder=chat_folder)
+        return _process(turn,automatic,publish=publish,chat_folder=chat_folder,preferences=preferences,last_settings=last_settings)
     from update_state import activity_lock
     with activity_lock(HOME):
-        return _process(turn,automatic)
+        return _process(turn,automatic,preferences=preferences,last_settings=last_settings)
 
-def _process(turn,automatic=False,*,publish=None,chat_folder=None):
+def _process(turn,automatic=False,*,publish=None,chat_folder=None,preferences=None,last_settings=None):
     game,seat,rev,rules=(turn[k] for k in ('game','seat','rev','rules'))
     if not re.fullmatch('[a-z0-9-]{1,48}',game) or type(rev)!=int or rev<0:raise ValueError('Invalid turn identity.')
     humans=SEATS if rules==RULES else roster.parse(rules)['humans']
@@ -119,7 +127,7 @@ def _process(turn,automatic=False,*,publish=None,chat_folder=None):
                      save=base64.b64encode(out).decode()))
         rev+=1
     solo=len(humans)==1 and publish is not None
-    meta,out=session(seat,b or None,test=mode,limit=180 if mode else None,match_rules=rules,
+    meta,out=session(seat,b or None,test=mode,limit=180 if mode else None,match_rules=rules,preferences=preferences,last_settings=last_settings,
                      **({'checkpoint':checkpoint} if solo else {'chat_folder':chat_folder} if chat_folder else {}))
     if solo and meta is None:return rev
     if not out or meta['digest']!=sha(out):raise ValueError('Export was not confirmed.')
@@ -149,7 +157,7 @@ def interface(standalone=False,accounts=False,launch_id=None):
         root.report_callback_exception=callback_error
     root.withdraw()
     def setup():
-        if sys.platform=='darwin' and not DATA.exists():
+        if sys.platform in ('darwin','linux') and not DATA.exists():
             from windows_import import install_first_zip
             import zipfile
             choice=messagebox.askyesnocancel('Set up Heroes III',
@@ -180,7 +188,7 @@ def interface(standalone=False,accounts=False,launch_id=None):
                 messagebox.showerror('Game folder not found','Choose your installed Heroes III Complete folder. Look for the folder containing Data and Maps.')
                 return
             installed=configure(source)
-            messagebox.showinfo('Game data ready',f'{len(installed)} maps found. Open Maps in the lobby for details.')
+            messagebox.showinfo('Game data ready',f'{len(installed)} maps found. In the lobby, choose Options → Maps for details.')
     def run(new=False):
         if not (DATA/'Maps/Arrogance.h3m').exists():setup()
         if not (DATA/'Maps/Arrogance.h3m').exists():return
@@ -197,16 +205,16 @@ def interface(standalone=False,accounts=False,launch_id=None):
         finally:root.deiconify()
         note='Upload this return to the lobby.' if result.suffix=='.hareturn' else 'Open this check file on the other PC.' if result.suffix=='.haturn' else 'Round trip complete. Red is ready on day two.'
         messagebox.showinfo('Turn saved',note+'\n\n'+result.name)
-        if sys.platform=='darwin':
+        if sys.platform in ('darwin','linux'):
             import subprocess
-            subprocess.Popen(['/usr/bin/open',str(OUT)])
+            subprocess.Popen(['xdg-open' if sys.platform=='linux' else '/usr/bin/open',str(OUT)])
         else:os.startfile(str(OUT))
     def guarded(fn):
         try:fn()
         except Exception as exc:
             record('Player action failed',exc)
             messagebox.showerror('Heroes Async',str(exc))
-    root.title('Heroes Async' if sys.platform=='darwin' else 'Heroes Async | Windows')
+    root.title('Heroes Async' if sys.platform in ('darwin','linux') else 'Heroes Async | Windows')
     def online():
         import windows_sync
         windows_sync.lobby(root,process,setup,NAMES,standalone=standalone,launch_id=launch_id)
@@ -233,7 +241,8 @@ def interface(standalone=False,accounts=False,launch_id=None):
     import lobby_theme as theme
     menu=theme.panel(root,DATA)
     tk.Label(menu,text='Heroes Async',font=('Georgia',24,'bold'),bg=theme.BLUE,fg=theme.GOLD).pack(pady=(12,8))
-    tk.Label(menu,text=('MAC' if sys.platform=='darwin' else 'WINDOWS')+'    /    PRIVATE PLAY',bg=theme.BLUE,fg=theme.INK).pack(pady=(0,12))
+    system={'darwin':'MAC','linux':'LINUX'}.get(sys.platform,'WINDOWS')
+    tk.Label(menu,text=system+'    /    PRIVATE PLAY',bg=theme.BLUE,fg=theme.INK).pack(pady=(0,12))
     for label,fn in [('Play online',online),('Open a turn file',run),('Start two-PC check',lambda:run(True)),('Set up game data',setup),('Open hosted lobby',lambda:webbrowser.open('https://heroes-async-stage-a.ploures2.workers.dev'))]:
         theme.action(menu,label,lambda f=fn:guarded(f),primary=label=='Play online').pack(fill='x',pady=5)
     tk.Label(menu,text='Use only turn files from trusted players.',bg=theme.BLUE,fg=theme.INK).pack(pady=15)

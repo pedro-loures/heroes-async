@@ -46,7 +46,7 @@ def _style(win):
                     insertcolor=INK,arrowcolor=GOLD,padding=4)
         s.map(kind,fieldbackground=[('readonly',DARK),('disabled',NAVY)],
               foreground=[('readonly',INK),('disabled','#adb7c7')],background=[('active',LEATHER)])
-    for style,bg,fg,hover in [('TButton',LEATHER,INK,'#654524'),('Gold.TButton',GILT,'#251305',GOLD)]:
+    for style,bg,fg,hover in [('TButton',LEATHER,INK,'#654524'),('TMenubutton',LEATHER,INK,'#654524'),('Gold.TButton',GILT,'#251305',GOLD)]:
         s.configure(style,background=bg,foreground=fg,font=('Georgia',10,'bold'),padding=(9,7),width=0)
         s.map(style,background=[('disabled','#283555'),('active',hover)],
               foreground=[('disabled','#91a1ba'),('!disabled',fg)])
@@ -146,7 +146,7 @@ def show_seats(strip,before,game,names,maps):
     for i,seat in enumerate(maps.get(room['map'],room.get('scenario',{})).get('seats',humans)):
         role='AI'
         if seat in humans:
-            role='You' if seat==game['seat'] else 'Joined' if room['choices'][humans.index(seat)] else 'Open'
+            role='You' if seat==game['seat'] else 'Setting up' if seat in room.get('pending',[]) else 'Joined' if room['choices'][humans.index(seat)] else 'Open'
         tile=tk.Frame(strip,bg=DARK,highlightbackground='#526180',highlightthickness=1,padx=6,pady=4)
         tile.grid(row=i//4,column=i%4,sticky='ew',padx=2,pady=2)
         strip.grid_columnconfigure(i%4,weight=1,uniform='seats')

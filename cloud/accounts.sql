@@ -1,0 +1,3 @@
+CREATE TABLE IF NOT EXISTS player_preferences (player TEXT NOT NULL, section TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY(player,section));
+CREATE TABLE IF NOT EXISTS accounts (player TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, salt TEXT NOT NULL, verifier TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS account_limits (bucket TEXT PRIMARY KEY, expires INTEGER NOT NULL, attempts INTEGER NOT NULL);

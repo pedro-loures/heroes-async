@@ -16,7 +16,8 @@ def supervise(player, channel, baseline):
             notice = 'restored'
         if saved['active']!=baseline.digest:
             build = channel.restore(saved['active'])
-            state.apps[build.digest] = build
+            if build.sequence > baseline.sequence:
+                state.apps[build.digest] = build
     except FileNotFoundError:
         if state.path.exists():
             notice = 'restored'

@@ -1,6 +1,7 @@
 // Shared data path. Hosted games use the locked roster, legacy local games use the pilot defaults.
 const json=(v,status=200)=>Response.json(v,{status,headers:{'cache-control':'private, no-store'}})
 const error=(status,message)=>json({error:message},status)
+import {current,supported,unknown,upgrade} from './compatibility.mjs'
 const bytes=new TextEncoder()
 async function hash(data){
   const digest=await crypto.subtle.digest('SHA-256',data)
@@ -23,6 +24,13 @@ async function handle(req,{DB,SAVES,roster}){
   if(latest.rules==='waiting')return error(409,'Waiting for invited players')
   const {humans,seats}=roster?roster(latest.rules):{humans:[0,1,5],seats:[0,1,5,6]}
   if(!humans.includes(seat))return error(403,'Not a human seat')
+  let engineId
+  if(roster && op!=='history'){
+    const seed=latest.rev===0?latest:await DB.prepare('SELECT metadata FROM revisions WHERE game=? AND rev=0').bind(game).first()
+    engineId=JSON.parse(seed?.metadata??'{}')?.engineId
+    if(!supported(engineId))return error(409,unknown)
+    if(req.method==='GET'&&req.headers.get('X-HA-Engine-Id')!==engineId)return error(409,upgrade)
+  }
   if(req.method==='GET'){
     if(op==='history'){
       const {results}=await DB.prepare('SELECT rev,metadata FROM revisions WHERE game=? ORDER BY rev DESC').bind(game).all()
@@ -38,7 +46,7 @@ async function handle(req,{DB,SAVES,roster}){
     const data=await obj.arrayBuffer()
     if(await hash(data)!==latest.digest)return error(503,'Damaged object')
     return new Response(data,{headers:{'Content-Type':'application/octet-stream','Cache-Control':'private, no-store',
-      'X-Revision':String(latest.rev),'X-Digest':latest.digest,'X-Rules':latest.rules,'X-Seat':String(seat)}})
+      ...(roster?{'X-HA-Engine-Id':engineId}:{}),'X-Revision':String(latest.rev),'X-Digest':latest.digest,'X-Rules':latest.rules,'X-Seat':String(seat)}})
   }
   if(req.method!=='POST'||op!=='turn')return error(405,'Unsupported action')
   const size=Number(req.headers.get('Content-Length'))
@@ -47,6 +55,16 @@ async function handle(req,{DB,SAVES,roster}){
   const body=await req.text()
   try{
     const p=JSON.parse(body)
+    if(roster && p.meta?.engineId!==engineId){
+      // A pre-upgrade request may already be committed. Never store an unmarked turn.
+      if(!p.meta || Object.hasOwn(p.meta,'engineId') || p.game!==game || p.meta.seat!==seat ||
+         !Number.isSafeInteger(p.base) || p.base<0 || p.base>=latest.rev ||
+         typeof p.submission!=='string'||!/^[a-f0-9]{32}$/.test(p.submission))return error(409,upgrade)
+      const row=await DB.prepare('SELECT rev,actor,fingerprint FROM revisions WHERE game=? AND submission=?').bind(game,p.submission).first()
+      if(!row || row.actor!==player || row.rev!==p.base+1 || row.fingerprint!==await hash(bytes.encode(body)))
+        return error(409,upgrade)
+      return json({rev:row.rev,receipt:row.fingerprint,engineId})
+    }
     m=p.meta;submission=p.submission;base=p.base
     data=Uint8Array.from(atob(p.save),x=>x.charCodeAt(0))
     if(!m || p.game!==game || typeof submission!=='string'|| !/^[a-f0-9]{32}$/.test(submission) ||

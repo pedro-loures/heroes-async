@@ -48,7 +48,7 @@ def show(root,process,setup,names,*,launch_id=None):
     label('HEROES ASYNC     /     PRIVATE LOBBY' if hosted else 'HEROES ASYNC     /     LOCAL TEST',10,theme.GOLD)
     heading=label('Sign in',23,theme.GOLD,pady=7)
     if launch_id:
-        label('Sign in with the same account as your browser to open your turn.',10,wraplength=390)
+        label('Sign in with the same account as your browser to open your game.',10,wraplength=390)
     label('Sign in to play with friends. New here? Create an account below.' if hosted else
           'This test stays on this PC. Use a test email and a unique password.',10,wraplength=394)
     def field(title,secret=False):
@@ -93,6 +93,7 @@ def show(root,process,setup,names,*,launch_id=None):
             try:
                 client=sync.Client(saved) if saved else authenticate(mail,pw,register)
                 state=client.refresh()
+                sync.load_preferences(client)
                 if not saved:
                     if save:windows_signin.remember(client.key)
                     else:windows_signin.forget()

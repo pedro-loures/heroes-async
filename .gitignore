@@ -3,7 +3,8 @@
 /cloud/local/
 /cloud/.wrangler/
 /.wrangler/
-/build/
+/build/*
+!/build/Build.cs
 /downloads/
 *.keystore
 *.p12

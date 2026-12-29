@@ -9,7 +9,7 @@ from update_state import activity_lock, exclusive
 
 HOSTED_URL = 'https://heroes-async-stage-a.ploures2.workers.dev'
 HOST = HOSTED_URL
-USER_AGENT = 'HeroesAsync/1.0 '+('macOS' if engine.MAC else 'Windows')
+USER_AGENT = 'HeroesAsync/1.0 '+('macOS' if engine.MAC else 'Linux' if getattr(engine,'LINUX',False) else 'Windows')
 LIMIT = 46*1024*1024
 
 class NoRedirect(request.HTTPRedirectHandler):
@@ -39,32 +39,88 @@ def probe():
         raise Offline(connection_error(exc)) from None
     return 'Connected to the Heroes Async lobby. Sign in with your login code.'
 
+def sharing_file():
+    # Windows Setup and the packaged player share LocalAppData/HeroesAsync.
+    folder = HOME.parent if not engine.LINUX and HOME.name == 'WindowsPlayer' else HOME
+    return folder/'share-diagnostics.txt'
+
+def sharing():
+    try:
+        return not engine.MAC and sharing_file().read_bytes()==b'yes'
+    except OSError:
+        return False
+
+def log_options(win, first=False):
+    from tkinter import messagebox
+    enabled=sharing()
+    answer=messagebox.askyesnocancel('Share diagnostics? (optional)',
+        'Help improve Heroes Async by sharing diagnostic summaries automatically?\n\n'
+        'When you end a turn or send a message, Cloudflare sends the result, timing, size range '
+        'and connection issues to the developer’s private PC. Full logs, chat text, saves and '
+        'account details are excluded.\n\n'
+        'Choose Yes to share or No to play without sharing. Change this in Options → Logs.',
+        parent=win, default='yes' if enabled and not first else 'no')
+    if answer is None:return
+    try:
+        path=sharing_file()
+        path.parent.mkdir(parents=True,exist_ok=True)
+        path.write_bytes(b'yes' if answer else b'no')
+    except OSError:
+        messagebox.showerror('Logs','Could not save your choice. Check your disk space and try again.',parent=win)
+
+def diagnostic_action(path,body):
+    if body is None or not re.fullmatch(r'/matches/[a-z0-9-]{1,48}/(turn|chat)',path):
+        return False
+    if path.endswith('/turn'):
+        return True
+    try:
+        packet=json.loads(body)
+        return isinstance(packet,dict) and 'body' in packet and 'nonce' in packet
+    except (ValueError,TypeError,RecursionError):
+        return False
+
 class Client:
+    connection_failed=False
     def __init__(self, key):
+        self.preferences = None
+        self.last_settings = {}
+        self.play_changes = {}
         if not re.fullmatch('[a-f0-9]{64}', key):
             raise ValueError('Enter your 64-character login code.')
         self.key = key
         self.http = request.build_opener(NoRedirect)
 
-    def fetch(self, path, body=None):
+    def fetch(self, path, body=None, *, engine_id=None):
         headers = {'Authorization':'Bearer '+self.key, 'Origin':HOST,
                    'User-Agent':USER_AGENT, 'Content-Type':'application/json'}
+        if engine_id:headers['X-HA-Engine-Id']=engine_id
+        report=HOST==HOSTED_URL and diagnostic_action(path,body) and sharing()
+        if report:
+            headers['X-HA-Diagnostics']='win1-recovery' if self.connection_failed else 'win1'
         try:
             with self.http.open(request.Request(HOST+path, body, headers), timeout=30) as r:
                 data = r.read(LIMIT+1)
                 if len(data)>LIMIT:
                     raise ValueError('Response exceeds the turn size limit.')
+                if report:self.connection_failed=False
                 return data, r.headers
         except error.HTTPError as e:
+            if report and (e.code>=500 or e.code in (408,429)):self.connection_failed=True
             engine.record('Lobby request failed',e)
             if e.code>=500 or e.code in (408,429):
                 raise Offline('Lobby busy. Please try again.') from None
+            if e.code==409:
+                try:reason=json.loads(e.read(2048)).get('error','')
+                except (ValueError,AttributeError):reason=''
+                if str(reason).startswith(('We cannot confirm','This game needs')):
+                    raise ValueError('Game version unavailable. Keep your saved turns. Update the app and contact the host if this continues.') from None
             if path in ('/invite','/join') and e.code in (400,409):
                 raise ValueError('Invalid invitation, seat taken or game already started.') from None
             raise ValueError({401:'Please sign in again.',403:'Check your login code or turn ownership.',
                               409:'Turn conflict. Return retained for review.'}.get(e.code,
                               'Lobby rejected request (HTTP %d).'%e.code)) from None
         except (OSError,http.client.HTTPException) as exc:
+            if report:self.connection_failed=True
             engine.record('Lobby connection failed',exc)
             raise Offline(connection_error(exc)) from None
 
@@ -73,9 +129,15 @@ class Client:
         if path!='/games':
             if not re.fullmatch('[0-9a-f-]{36}',body['code']):
                 raise ValueError('Enter the 36-character game invitation here. Keep your login code private.')
+        if path=='/invite':body['engineIds']=list(engine.ENGINE_PINS)
+        else:body.setdefault('engineId',engine.CURRENT_ENGINE)
         if path!='/invite':body.setdefault('choice',[-1,-1,-1])
         try:
-            return json.loads(self.fetch(path,json.dumps(body).encode())[0])
+            response=json.loads(self.fetch(path,json.dumps(body).encode())[0])
+            version=engine.engine_id(response)
+            if path!='/invite' and version!=body['engineId']:
+                raise ValueError('Game version changed. Refresh your games before playing.')
+            return response
         except Offline as exc:
             if path=='/invite':raise
             raise Offline(str(exc)+' Check My games before trying again. This action will not repeat automatically.') from None
@@ -104,10 +166,21 @@ class Client:
         if path is None:path=self.pending(g)
         raw = path.read_bytes()
         result = json.loads(raw)
+        version=engine.engine_id(g)
+        historical='engineId' not in result['meta']
+        if historical:
+            # Only a later authenticated revision can imply a lost confirmation.
+            eligible=type(result.get('base')) is int and 0<=result['base']<g.get('rev',0)
+        else:
+            eligible=result['meta']['engineId']==version
+        if not eligible:
+            raise ValueError('Your saved turn needs its original game version. It is safe on this computer. Contact the host before retrying.')
         if (result['game']!=g['game'] or result['meta']['seat']!=g['seat']
                 or result['meta']['digest']!=sha(base64.b64decode(result['save'],validate=True))):
             raise ValueError('Local return failed validation. Kept for review.')
         reply = json.loads(self.fetch('/matches/'+g['game']+'/turn', raw)[0])
+        if historical and (reply.get('receipt')!=sha(raw) or reply.get('engineId')!=version):
+            raise ValueError('We could not confirm this exact saved turn. Your copy is safe. Contact the host.')
         if reply.get('rev')!=result['base']+1:
             raise ValueError('Revision unconfirmed. Local return retained.')
         path.unlink(missing_ok=True)
@@ -147,6 +220,7 @@ class Client:
                 if finishing:return
         def enqueue(result):
             nonlocal revision
+            result["meta"]["engineId"]=engine.engine_id(g)
             if result['base']!=revision or result['game']!=g['game'] or result['meta']['seat']!=g['seat']:
                 raise ValueError('Wrong game or day. Your previous solo saves have been kept.')
             dest=folder/f'{revision:020d}.json'
@@ -205,35 +279,42 @@ class Client:
             if self.drain_solo(g):return
             if g['active']!=g['seat']:
                 raise ValueError('Wait for your turn.')
-            data,h = self.fetch('/matches/'+g['game']+'/turn')
+            expected=engine.engine_id(g)
+            data,h = self.fetch('/matches/'+g['game']+'/turn',engine_id=expected)
             if (int(h['X-Seat'])!=g['seat'] or int(h['X-Revision'])!=g['rev']
                     or sha(data)!=h['X-Digest'] or bool(data)!=bool(g['rev'])):
                 raise ValueError('Turn changed or download damaged. Refresh and retry.')
-            if data:
-                validate(data)
-            turn = dict(game=g['game'],seat=g['seat'],rev=g['rev'],rules=h['X-Rules'],
-                        digest=h['X-Digest'],save=base64.b64encode(data).decode())
-            if '|v2:' in turn['rules']:
-                import roster
-                if len(roster.parse(turn['rules'])['humans'])==1:
-                    with self.solo_uploader(g,g['rev']) as enqueue:
-                        return process(turn,publish=enqueue)
-            def publish(result):
-                tmp = path.parent/(uuid.uuid4().hex+'.partial')
-                with tmp.open('x') as f:
-                    json.dump(result,f,separators=(',',':'))
-                    f.flush()
-                    os.fsync(f.fileno())
-                tmp.rename(path)
-                return self.send(g)
-            return process(turn,publish=publish)
+            with engine.hosted_runtime(h,expected):
+                if data:
+                    validate(data)
+                turn = dict(game=g['game'],seat=g['seat'],rev=g['rev'],rules=h['X-Rules'],
+                            digest=h['X-Digest'],save=base64.b64encode(data).decode())
+                if '|v2:' in turn['rules']:
+                    import roster
+                    if len(roster.parse(turn['rules'])['humans'])==1:
+                        with self.solo_uploader(g,g['rev']) as enqueue:
+                            return process(turn,publish=enqueue)
+                def publish(result):
+                    result["meta"]["engineId"]=expected
+                    tmp = path.parent/(uuid.uuid4().hex+'.partial')
+                    with tmp.open('x') as f:
+                        json.dump(result,f,separators=(',',':'))
+                        f.flush()
+                        os.fsync(f.fileno())
+                    tmp.rename(path)
+                    return self.send(g)
+                return process(turn,publish=publish)
+
+def needs_setup(game):
+    return bool(game and game['seat'] in (game.get('room') or {}).get('pending',[]))
 
 def web_turn(rows,launch_id):
-    """Resolve a non-secret link only against this account's current playable rows."""
+    """Resolve a non-secret link only against this account's current turns or reservations."""
     for index,g in enumerate(rows):
-        if g['active']!=g['seat'] or None in (g.get('room') or {}).get('choices',[]):
+        if not needs_setup(g) and (g['active']!=g['seat'] or None in (g.get('room') or {}).get('choices',[])):
             continue
         target=f"{g['game']}:{g['seat']}:{g['rev']}".encode('ascii')
+        if needs_setup(g):target=b'setup:'+target
         if hashlib.sha256(target).hexdigest()==launch_id:
             return index
     return None
@@ -256,7 +337,114 @@ def launch_manager(parent,*,hota=False,mod_id=None):
         args=['--install-'+mod_id] if mod_id else ['--hota'] if hota else []
         subprocess.Popen([str(helper),*args],cwd=helper.parent)
     except (KeyError,TypeError,ValueError,OSError):
-        messagebox.showerror('Mods','Install the latest Heroes Async Windows setup to open Mods.',parent=parent)
+        messagebox.showerror('Mods','Install the latest Windows version of Heroes Async, then choose Options → Mods.',parent=parent)
+
+def load_preferences(client):
+    import player_preferences
+    try:player_preferences.restore(client)
+    except (Offline,ValueError) as exc:
+        engine.record('Account settings unavailable',exc)
+
+FEEDBACK_VERSION = 'Alphamigos Alpha 2'
+
+def feedback_payload(kind, message, previous=None):
+    message = message.strip()
+    if not 1 <= len(message) <= 2000:
+        raise ValueError('Write a message between 1 and 2,000 characters.')
+    if previous and (kind, message) == (previous['kind'], previous['message']):
+        return previous
+    return dict(id=uuid.uuid4().hex, kind=kind, message=message,
+                version=FEEDBACK_VERSION, system='Linux' if getattr(engine,'LINUX',False) else 'Windows')
+
+def send_feedback(client, payload):
+    try:
+        data, _ = client.fetch('/account/feedback', json.dumps(payload, ensure_ascii=False).encode())
+        if json.loads(data) == {'received': payload['id']}:
+            return ''
+    except ValueError as exc:
+        if str(exc) == 'Please sign in again.':
+            return 'Your session expired. Copy your message before signing in again.'
+    except (Offline, OSError):
+        pass
+    return 'Delivery unconfirmed. Check your connection and try again in a few minutes.'
+
+def show_feedback(parent, client):
+    import tkinter as tk
+    from tkinter import ttk, messagebox
+    from threading import Thread
+    from queue import Queue, Empty
+
+    dialog = tk.Toplevel(parent)
+    dialog.title('Send a bug report or suggestion')
+    dialog.transient(parent)
+    panel = ttk.Frame(dialog, padding=16)
+    panel.pack(fill='both', expand=True)
+    kind = tk.StringVar(dialog, value='bug')
+    choices = ttk.Frame(panel)
+    choices.pack(anchor='w')
+    radios = []
+    for value, label in [('bug','Bug report'), ('suggestion','Suggestion')]:
+        radio = ttk.Radiobutton(choices, text=label, variable=kind, value=value)
+        radio.pack(side='left', padx=(0,16))
+        radios.append(radio)
+    ttk.Label(panel, text='What happened or what would you change? (2,000 characters max)').pack(anchor='w', pady=(12,4))
+    message = tk.Text(panel, width=58, height=8, wrap='word', undo=True)
+    message.pack(fill='both', expand=True)
+    system = 'Linux' if getattr(engine,'LINUX',False) else 'Windows'
+    ttk.Label(panel, wraplength=440, text=f'Sent privately to the team with {FEEDBACK_VERSION} and {system}. '
+              'No logs or saves attached. Leave out passwords and personal details.').pack(anchor='w', pady=8)
+    status = ttk.Label(panel, wraplength=440)
+    status.pack(anchor='w')
+    results = Queue()
+    pending = None
+    sending = False
+
+    def close():
+        if not sending:
+            dialog.destroy()
+
+    def finish():
+        nonlocal sending
+        try:
+            problem = results.get_nowait()
+        except Empty:
+            dialog.after(100, finish)
+            return
+        sending = False
+        if not problem:
+            messagebox.showinfo('Feedback received', 'Thank you! We received your feedback.', parent=dialog)
+            close()
+            return
+        for control in controls:
+            control.configure(state='normal')
+        status.configure(text=problem)
+        send.configure(text='Try again')
+
+    def submit():
+        nonlocal pending, sending
+        if sending:
+            return
+        try:
+            pending = feedback_payload(kind.get(), message.get('1.0','end-1c'), pending)
+        except ValueError as exc:
+            status.configure(text=str(exc))
+            return
+        sending = True
+        for control in controls:
+            control.configure(state='disabled')
+        status.configure(text='Sending…')
+        Thread(target=lambda: results.put(send_feedback(client, pending)), daemon=True).start()
+        dialog.after(100, finish)
+
+    send = ttk.Button(panel, text='Send', command=submit)
+    cancel = ttk.Button(panel, text='Cancel', command=close)
+    controls = [send, cancel, message, *radios]
+    send.pack(side='right', pady=(10,0))
+    cancel.pack(side='right', padx=8, pady=(10,0))
+    dialog.protocol('WM_DELETE_WINDOW', close)
+    dialog.bind('<Escape>', lambda event: close())
+    dialog.grab_set()
+    message.focus_set()
 
 def show_chat(parent,client,game,names):
     """Keep chat requests off the UI thread and independent of the turn queue."""
@@ -389,7 +577,7 @@ def show_chat(parent,client,game,names):
 def lobby(root,process,setup,names,*,standalone=False,account=None,on_signout=None,launch_id=None):
     import tkinter as tk
     from tkinter import ttk,simpledialog
-    import windows_rooms
+    import windows_rooms,player_preferences as prefs
     import desktop_picker,map_inventory
     from queue import Queue, Empty
     from threading import Thread
@@ -412,7 +600,7 @@ def lobby(root,process,setup,names,*,standalone=False,account=None,on_signout=No
         import windows_signin
         remember=tk.BooleanVar(win,value=False)
         remember_box=ttk.Checkbutton(panel,text='Keep me signed in on this computer',variable=remember)
-        remember_box.pack(anchor='w',pady=(0,6))
+        if not getattr(engine,'LINUX',False):remember_box.pack(anchor='w',pady=(0,6))
     info = ttk.Label(panel,text='Paste the login code from your pilot organizer. If you have a game invitation, use it after you sign in. You can set up Heroes III later.',
                      wraplength=510)
     info.pack(anchor='w',pady=6)
@@ -462,12 +650,37 @@ def lobby(root,process,setup,names,*,standalone=False,account=None,on_signout=No
             if not entry.winfo_manager():
                 due = win.after(30000,reload_games)
             return
+        if 'settings_saved' in result:
+            choose()
+            info.config(text='Saved to your account. Your next turn will use these settings.')
+            due=win.after(30000,reload_games)
+            return
         if 'invitation' in result:
             try:
-                choice=choose_scenario(result['invitation'])
+                invited=result['invitation']
+                if invited.get('modSet'):
+                    if engine.MAC or getattr(engine,'LINUX',False):
+                        raise ValueError('Open this modded game in Heroes Async on Windows.')
+                    from tkinter import messagebox
+                    import mod_selection
+                    name=mod_selection.describe(invited['modSet'])
+                    if not messagebox.askyesno('Join game','This game uses '+name+'. Use these mods for this game?',parent=win):
+                        reload_games()
+                        return
+                mine=next((g for g in rows if g['game']==result['code'] and needs_setup(g)),None)
+                if mine:
+                    if mine['seat'] not in invited.get('pending',[]):
+                        raise ValueError('Setup changed. Refresh My games and try again.')
+                    invited=dict(invited,finishSeat=mine['seat'])
+                version=engine.engine_id(invited)
+                with engine.hosted_runtime({'X-HA-Engine-Id':version},version):
+                    choice=choose_scenario(invited)
+                if choice:choice=dict(choice,engineId=version)
             except ValueError as exc:
                 key=result['invitation'].get('map','')
                 version=' Required version '+key[4:12]+'.' if re.fullmatch('map-[a-f0-9]{64}',key) else ''
+                # Restore the selected seat before displaying the recovery instructions.
+                choose()
                 info.config(text=str(exc)+version)
                 due=win.after(30000,reload_games)
                 return
@@ -489,12 +702,10 @@ def lobby(root,process,setup,names,*,standalone=False,account=None,on_signout=No
         title.config(text='My games' if account else result['player']+'   /   My games')
         close.config(text='Sign out')
         games.pack(before=info,pady=10,fill='both',expand=True)
-        play.pack(side='left')
-        refresh.pack(side='left',padx=8)
+        play.pack(side='left',padx=(0,8))
         create.pack(side='left')
         invite.pack(side='left',padx=8)
-        copy.pack(side='left',padx=(0,8))
-        map_actions.pack(anchor='e',before=controls)
+        options_row.pack(fill='x',before=controls)
         selected = games.curselection()
         prev = rows[selected[0]]['game'] if selected else None
         games.delete(0,'end')
@@ -508,7 +719,7 @@ def lobby(root,process,setup,names,*,standalone=False,account=None,on_signout=No
             room = g.get('room') or {}
             waiting = None in room.get('choices',[])
             active = g['active']
-            status = ('Waiting for players' if waiting else 'Finished' if active is None
+            status = ('Finish setup' if needs_setup(g) else 'Waiting for players' if waiting else 'Finished' if active is None
                       else 'Your turn' if active==g['seat'] else 'Waiting for '+names[active])
             if g.get('soloDefeat'):status='Defeat'
             if g['game'] in problems:status='Return pending'
@@ -531,13 +742,17 @@ def lobby(root,process,setup,names,*,standalone=False,account=None,on_signout=No
         info.config(text='Synced. End Turn submits automatically. Checking every 30 seconds.'
                     if rows else 'No games yet. Choose New game or Join game.')
         choose()
+        if account and getattr(client,'play_changes',None):
+            info.config(text='Your game settings will sync automatically when connected. Keep the lobby open.')
+        elif account and client.preferences is None:
+            info.config(text='Could not load settings. Choose Options → Sync now to try again.')
         if remember_error:info.config(text='Signed in for now. Your saved sign-in could not be updated.')
         due = win.after(30000,reload_games)
         if requested:
             if pick is None:
                 games.selection_clear(0,'end')
                 choose()
-                info.config(text='This turn is no longer available. Check your account and refresh the web lobby.')
+                info.config(text='This link is no longer available. Check your account and refresh the web lobby.')
             elif rows[pick]['game'] not in problems and not client.pending(rows[pick]).exists():
                 launch()
 
@@ -546,13 +761,29 @@ def lobby(root,process,setup,names,*,standalone=False,account=None,on_signout=No
         g = rows[sel[0]] if sel else None
         if account:
             multiplayer=g and len((g.get('room') or {}).get('humans',[]))!=1
+            if multiplayer:
+                chat_button.pack(side='right',padx=(0,6))
+            else:
+                chat_button.pack_forget()
             chat_button.config(state='normal' if multiplayer and not busy else 'disabled')
         problem=problems.get(g['game']) if g else None
-        play.config(state='normal' if not busy and g and not problem and g['active']==g['seat'] else 'disabled')
+        play.config(text='Finish setup' if needs_setup(g) else 'Play turn',
+                    state='normal' if not busy and g and not problem and (needs_setup(g) or g['active']==g['seat']) else 'disabled')
         waiting=g and None in (g.get('room') or {}).get('choices',[])
         theme.show_seats(seats,info,g,names,roster.MAPS)
-        copy.config(state='normal' if not busy and waiting else 'disabled')
+        open_seats=waiting and any(c is None and s not in g['room'].get('pending',[])
+                                   for s,c in zip(g['room']['humans'],g['room']['choices']))
+        if open_seats:
+            copy.pack(side='left',padx=(0,8))
+        else:
+            copy.pack_forget()
+        copy.config(state='normal' if not busy and open_seats else 'disabled')
+        if event is not None and not busy:
+            info.config(text='End Turn submits automatically. Checking every 30 seconds.' if g else 'Select a game to see its actions.')
         if not busy and problem:info.config(text='Return retained. '+problem)
+        elif not busy and needs_setup(g):info.config(text='Your colour is reserved. Choose Finish setup to select your faction, hero and bonus.')
+        elif not busy and waiting and not open_seats:
+            info.config(text='Waiting for other players to finish setup in the app.')
         elif not busy and waiting:info.config(text='Copy the game code and share it privately with invited players. Each player signs in separately.')
         elif not busy and g and len((g.get('room') or {}).get('humans',[]))==1 and g['active'] is not None:
             info.config(text='Solo game. End Turn lets the computer play and saves your next day automatically. Wait for sync before switching devices.')
@@ -586,11 +817,8 @@ def lobby(root,process,setup,names,*,standalone=False,account=None,on_signout=No
             reload_games()
 
     def open_chat():
-        nonlocal due
         if busy or not games.curselection():return
         game=rows[games.curselection()[0]]
-        if due:win.after_cancel(due)
-        due=None
         show_chat(win,client,game,names)
         if not standalone:win.grab_set()
         reload_games()
@@ -606,14 +834,32 @@ def lobby(root,process,setup,names,*,standalone=False,account=None,on_signout=No
         client.room('/join',code=code,**choice)
         return dict(client.refresh(),focus=code)
 
-    def choose_scenario(room=None):
+    def choose_scenario(room=None, mod_set=desktop_picker.DEFAULT):
         # An app-only update can arrive before an older Windows runtime is replaced.
         if not engine.MAC and not desktop_picker.CLIENT.is_file():
-            if room and 'scenario' in room:raise ValueError('Install the latest Heroes Async app to join this map.')
+            if (room and ('scenario' in room or room.get('modSet'))) or mod_set not in (desktop_picker.DEFAULT,None):
+                raise ValueError('Install the latest Heroes Async app to use this game content.')
             return windows_rooms.pick(win,names,room)
-        return desktop_picker.pick(win,room)
+        return desktop_picker.pick(win,room,mod_set)
 
-    def manage(new):
+    def edit_settings():
+        nonlocal due
+        if busy:return
+        if due:win.after_cancel(due)
+        due=None
+        if client.preferences is None:
+            reload_games()
+            return
+        value=prefs.Settings(win,prefs.current(client),client.last_settings).result
+        if value is None:
+            due=win.after(30000,reload_games)
+            return
+        def save():
+            prefs.manual_save(client,value)
+            return dict(settings_saved=True)
+        start(save,'Saving settings to your account…')
+
+    def manage(new,code=None):
         nonlocal due
         if busy:return
         if due:win.after_cancel(due)
@@ -621,14 +867,29 @@ def lobby(root,process,setup,names,*,standalone=False,account=None,on_signout=No
         try:
             if not ensure_data():return
             if new:
-                choice=choose_scenario()
+                import mod_selection
+                mod_set=None if engine.MAC or getattr(engine,'LINUX',False) else mod_selection.pick(win)
+                if mod_set is mod_selection.CANCEL:return
+                choice=choose_scenario(mod_set=mod_set)
                 if choice:
+                    saved=None
+                    if account and client.preferences is not None:
+                        review=prefs.NewGame(win,choice,client.preferences.get('start')).result
+                        if not review:return
+                        choice,saved=review
                     def create_room():
+                        if saved:prefs.sync(client,'start',saved)
                         code=client.room('/games',**choice)['game']
-                        return dict(client.refresh(),focus=code)
+                        state=client.refresh()
+                        created=next((g for g in state['games'] if g['game']==code),None)
+                        if not created or (created.get('room') or {}).get('modSet')!=choice.get('modSet'):
+                            raise ValueError('This lobby cannot confirm the selected mods. Check My games before retrying.')
+                        if (created.get('room') or {}).get('difficulty')!=choice.get('difficulty'):
+                            raise ValueError('Could not confirm the difficulty. Check My games before retrying.')
+                        return dict(state,focus=code)
                     start(create_room,'Creating game…')
             else:
-                code=simpledialog.askstring('Join game','Private invitation code',parent=win)
+                code=code or simpledialog.askstring('Join game','Private invitation code',parent=win)
                 if code:
                     code=code.strip().lower()
                     start(lambda:dict(invitation=client.room('/invite',code=code),code=code),'Checking invitation…')
@@ -643,7 +904,11 @@ def lobby(root,process,setup,names,*,standalone=False,account=None,on_signout=No
         if account and getattr(getattr(root,'updates',None),'installing',False):
             due=win.after(1000,reload_games)
             return
-        start(client.refresh,'Syncing games and retrying pending turns…')
+        def refresh():
+            state=client.refresh()
+            if account:load_preferences(client)
+            return state
+        start(refresh,'Syncing games and retrying pending turns…')
 
     def signin():
         nonlocal client
@@ -657,19 +922,26 @@ def lobby(root,process,setup,names,*,standalone=False,account=None,on_signout=No
         sel = games.curselection()
         if busy or not sel or getattr(getattr(root,'updates',None),'installing',False):return
         g = rows[sel[0]]
+        if (engine.MAC or getattr(engine,'LINUX',False)) and (g.get('room') or {}).get('modSet'):
+            info.config(text='Open this modded game in Heroes Async on Windows.')
+            return
+        if needs_setup(g):
+            manage(False,g['game'])
+            return
         if g['game'] in problems or g['active']!=g['seat']:return
         if due:win.after_cancel(due)
         if not ensure_data():
             reload_games()
             return
         def run():
+            from functools import partial
+            play=prefs.automatic(client,process) if account else process
             if account and len((g.get('room') or {}).get('humans',[]))!=1:
                 import game_chat
-                from functools import partial
                 with game_chat.session(client,g['game']) as folder:
-                    client.play(g,partial(process,chat_folder=folder))
+                    client.play(g,partial(play,chat_folder=folder))
             else:
-                client.play(g,process)
+                client.play(g,play)
             return client.refresh()
         start(run,'Opening your turn. End Turn saves locally and submits automatically.')
 
@@ -705,27 +977,33 @@ def lobby(root,process,setup,names,*,standalone=False,account=None,on_signout=No
     invite = ttk.Button(controls,text='Join game',command=lambda:manage(False))
     copy = ttk.Button(controls,text='Copy code',command=copy_code)
     play = ttk.Button(controls,text='Play turn',command=launch,style='Gold.TButton')
-    refresh = ttk.Button(controls,text='Sync now',command=reload_games)
     close = ttk.Button(controls,text='Close',command=lambda:leave(True))
     close.pack(side='right')
-    map_actions=ttk.Frame(panel)
-    map_button=ttk.Button(map_actions,text='Maps',command=manage_maps)
-    map_button.pack(side='left')
-    buttons=(login,check,play,refresh,create,invite,copy,close,map_button)
+    options_row=ttk.Frame(panel)
+    options=ttk.Menubutton(options_row,text='Options',takefocus=True)
+    menu=tk.Menu(options,tearoff=False)
+    options.configure(menu=menu)
+    options.pack(side='right')
+    menu.add_command(label='Maps',command=manage_maps)
+    if not (engine.MAC or getattr(engine,'LINUX',False)):
+        menu.add_command(label='Mods',command=lambda:open_mods(win))
     if account:
-        chat_button=ttk.Button(map_actions,text='Chat',command=open_chat,state='disabled')
-        chat_button.pack(side='left',padx=(6,0))
+        menu.add_command(label='Settings',command=edit_settings)
+    if not (engine.MAC or getattr(engine,'LINUX',False)):
+        menu.add_command(label='Logs',command=lambda:log_options(win))
+    if account and not (engine.MAC or getattr(engine,'LINUX',False)):
+        menu.add_command(label='Send a bug report or suggestion',command=lambda:show_feedback(win,client))
+    menu.add_command(label='Sync now',command=reload_games)
+    buttons=(login,check,play,create,invite,copy,close,options)
+    if account:
+        chat_button=ttk.Button(options_row,text='Chat',command=open_chat,state='disabled')
         buttons+=(chat_button,)
-    if not engine.MAC:
-        mods=ttk.Button(map_actions,text='Mods',command=lambda:open_mods(win))
-        mods.pack(side='left',padx=(6,0))
-        buttons+=(mods,)
     games.bind('<<ListboxSelect>>',choose)
     games.bind('<Double-1>',lambda e:play.invoke())
     entry.bind('<Return>',lambda e:login.invoke())
     win.protocol('WM_DELETE_WINDOW',leave)
     if account and hasattr(root,'updates'):
-        root.updates.attach(panel,controls,lambda:busy or win.grab_current() is not None)
+        root.updates.attach(options,menu,controls,lambda:busy or win.grab_current() is not None)
     if account:
         client,state=account
         remember_box.pack_forget()

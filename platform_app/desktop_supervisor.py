@@ -12,6 +12,42 @@ import threading
 import zipfile
 
 
+WINDOWS_APP_FILES = frozenset((
+    'cloud/hota.json',
+    'cloud/maps.json',
+    'platform_app/desktop_picker.py',
+    'platform_app/engine.py',
+    'platform_app/game_chat.py',
+    'platform_app/hota.py',
+    'platform_app/lobby_art.py',
+    'platform_app/lobby_theme.py',
+    'platform_app/map_inventory.py',
+    'platform_app/mod_map_inventory.py',
+    'platform_app/mod_map_runtime.py',
+    'platform_app/mod_map_validation.py',
+    'platform_app/mod_selection.py',
+    'platform_app/mod_snapshot.py',
+    'platform_app/music.json',
+    'platform_app/player_preferences.py',
+    'platform_app/release_check.py',
+    'platform_app/release_verifier.py',
+    'platform_app/roster.py',
+    'platform_app/scenario_art.py',
+    'platform_app/scenarios.py',
+    'platform_app/update_controls.py',
+    'platform_app/update_state.py',
+    'platform_app/vcmi-catalog.json',
+    'platform_app/windows_accounts.py',
+    'platform_app/windows_diagnostics.py',
+    'platform_app/windows_import.py',
+    'platform_app/windows_mods.py',
+    'platform_app/windows_player.py',
+    'platform_app/windows_rooms.py',
+    'platform_app/windows_signin.py',
+    'platform_app/windows_sync.py',
+))
+
+
 def prepare(root, archive, build, *, resources=None):
     """Install a signed app payload alongside the existing runtime, never over it."""
     if build.component!='app' or not re.fullmatch('[a-f0-9]{64}', build.digest):
@@ -31,9 +67,11 @@ def prepare(root, archive, build, *, resources=None):
             total = 0
             for item in bundle.infolist():
                 name = item.filename
-                if (name not in ('cloud/maps.json','platform_app/music.json') and
+                if (name not in ('cloud/maps.json','cloud/hota.json','platform_app/vcmi-catalog.json','platform_app/music.json') and
                         not re.fullmatch(r'platform_app/[a-z][a-z0-9_]*\.py',name)):
                     raise ValueError('Unexpected file in app package.')
+                if build.system=='Windows' and name not in WINDOWS_APP_FILES:
+                    raise ValueError('Unexpected Windows app module.')
                 total += item.file_size
                 if name in seen or total>64*1024*1024:
                     raise ValueError('Invalid app package.')
@@ -44,6 +82,8 @@ def prepare(root, archive, build, *, resources=None):
             if not {'platform_app/windows_player.py','platform_app/engine.py',
                     'cloud/maps.json','platform_app/music.json'}.issubset(seen):
                 raise ValueError('Player entry point missing.')
+            if build.system=='Windows' and seen!=WINDOWS_APP_FILES:
+                raise ValueError('Incomplete Windows app package.')
             # This is the installation's trusted list of game data hashes.
             (stage/'content.json').write_bytes(((resources or root)/'content.json').read_bytes())
             if dest.is_symlink():

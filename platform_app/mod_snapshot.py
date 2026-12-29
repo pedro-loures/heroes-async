@@ -1,4 +1,4 @@
-"""Development-only immutable VCMI preset snapshots; not yet a match protocol."""
+"""Immutable VCMI preset snapshots for matching player profiles."""
 import hashlib
 import json
 import os
@@ -25,7 +25,9 @@ def canonical(value):
 def tree_digest(folder):
     """Hash names and bytes, reject links and case aliases, stream large files."""
     entries = []
-    for base, dirs, files in os.walk(folder, followlinks=False):
+    def inaccessible(error):
+        raise error
+    for base, dirs, files in os.walk(folder, followlinks=False, onerror=inaccessible):
         root = Path(base)
         for name in dirs + files:
             path = root / name
@@ -98,7 +100,7 @@ def stage(profile, destination, expected):
 
 
 
-def check_conflicts(profile, identity):
+def check_conflicts(profile, identity, actual=None):
     """Reject conflicts among explicitly active VCMI roots and submods."""
     roots = [mod['id'] for mod in identity['mods']]
     ids = list(roots)
@@ -108,6 +110,8 @@ def check_conflicts(profile, identity):
         if not isinstance(choices, dict) or any(not isinstance(k, str) or type(v) is not bool for k, v in choices.items()):
             raise ValueError('Invalid submod settings')
         ids.extend(root + '.' + name for name, enabled in choices.items() if enabled)
+    if actual is not None:
+        ids = sorted(set(ids) | set(actual))
     active = set(ids) | {'core', 'vcmi'}
     for key in ids:
         parts = key.split('.')
@@ -125,26 +129,73 @@ def check_conflicts(profile, identity):
     return ids
 
 
-def validate_with_vcmi(profile, manager, *, temp_root=None):
+def installed_submods(profile, identity):
+    """Enumerate installed submod IDs, including ones missing from an old preset."""
+    found=[]
+    def walk(parent, prefix):
+        directory=parent/'Mods'
+        if not directory.is_dir():
+            return
+        for child in directory.iterdir():
+            if not child.is_dir() or not (child/'mod.json').is_file():
+                continue
+            name=child.name.lower()
+            if not name or '.' in name or '/' in name or '\\' in name:
+                raise ValueError('Invalid submod identifier')
+            key=prefix+'.'+name
+            found.append(key)
+            walk(child,key)
+    for mod in identity['mods']:
+        walk(Path(profile)/'Mods'/mod['id'],mod['id'])
+    return sorted(found)
+
+
+def check_resolved_preset(original, resolved, known):
+    """Allow only new VCMI-discovered settings, never changed choices or files."""
+    before,after=original['identity'],resolved['identity']
+    if before['mods']!=after['mods']:
+        raise ValueError('VCMI changed the selected mod files during validation')
+    known=set(known)
+    for root,settings in before['settings'].items():
+        if not isinstance(settings,dict) or not isinstance(after['settings'].get(root),dict):
+            raise ValueError('VCMI changed the selected mod preset during validation')
+        if any(after['settings'][root].get(key)!=value for key,value in settings.items()):
+            raise ValueError('VCMI changed the selected mod preset during validation')
+    for root,settings in after['settings'].items():
+        if not isinstance(settings,dict):
+            raise ValueError('VCMI changed the selected mod preset during validation')
+        prior=before['settings'].get(root,{})
+        if any(type(value) is not bool or (key not in prior and root+'.'+key not in known)
+               for key,value in settings.items()):
+            raise ValueError('VCMI changed the selected mod preset during validation')
+
+
+def validate_with_vcmi(profile, manager, *, temp_root=None, return_active=False):
     """Ask the pinned launcher to resolve a disposable copy of the selected preset."""
     profile, manager = Path(profile), Path(manager).resolve(strict=True)
-    if b'HA-mod-verify-v1' not in manager.read_bytes():
+    if b'HA-mod-verify-v2' not in manager.read_bytes():
         raise ValueError('Install an updated Heroes Async mod verifier')
     expected = identify(profile)
     with tempfile.TemporaryDirectory(dir=temp_root, prefix='vcmi-mod-check-') as tmp:
         target = Path(tmp) / 'profile'
         stage(profile, target, expected)
         ids = check_conflicts(target, expected['identity'])
+        known=installed_submods(target,expected['identity'])
+        optional=sorted((set(known)|{root+'.'+name for root, options in expected['identity']['settings'].items()
+                                    if root in ids for name, active in options.items() if not active})-set(ids))
         env = {k: v for k, v in os.environ.items() if not k.startswith(('HEROES_', 'HA_'))}
         env['LOCALAPPDATA'] = tmp
-        result = subprocess.run([str(manager), '--verify-profile', str(target.resolve()), *ids],
+        result = subprocess.run([str(manager), '--verify-profile', str(target.resolve()), *ids, *['?'+name for name in optional]],
                                 cwd=manager.parent, env=env, timeout=90,
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         if result.returncode != 0:
             raise ValueError('VCMI could not enable the selected mods and dependencies')
-        if identify(target) != expected:
-            raise ValueError('VCMI changed the selected mod preset during validation')
-        return expected
+        report=(target/'resolved-mods.txt').read_text(encoding='utf8').splitlines()
+        if not set(ids).issubset(report) or not set(report).issubset(set(ids)|set(optional)):
+            raise ValueError('VCMI returned an invalid mod resolution')
+        check_conflicts(target, expected['identity'], actual=report)
+        check_resolved_preset(expected,identify(target),known)
+        return (expected,report) if return_active else expected
 
 
 def prepare_turn(profile, folder, expected_digest, manager):
@@ -201,15 +252,16 @@ def prepare_match(folder, expected_digest):
     import engine
     if engine.MAC:
         raise ValueError('Modded matches are not available on this Mac build yet')
-    manager = engine.BIN/'HeroesAsyncVCMI.exe'
+    runtime = engine.selected_runtime()
+    manager = runtime/'HeroesAsyncVCMI.exe'
     if engine.PORTABLE:
-        manifest = json.loads((engine.RUNTIME_ROOT/'runtime.json').read_text())
+        manifest = json.loads((runtime.parent/'runtime.json').read_text())
         if hashlib.sha256(manager.read_bytes()).hexdigest() != manifest.get('runtime/HeroesAsyncVCMI.exe'):
             raise ValueError('The mod verifier is damaged. Reinstall Heroes Async.')
     import hota
     if expected_digest==hota.CATALOG['modSet']:
         profile=hota.profile()
-        if not profile:raise ValueError('Open Mods and install Horn of the Abyss 1.8.005 before playing.')
+        if not profile:raise ValueError('Open Options → Mods and install Horn of the Abyss 1.8.005 before playing.')
         return prepare_turn(profile,folder,expected_digest,manager)
     for profile in available_profiles():
         try:
