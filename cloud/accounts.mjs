@@ -132,3 +132,5 @@ export default withArchive(async function dispatch(req,env){
   }
   catch{return failure('Accounts are temporarily unavailable. Try again.',503)}
 })
+
+export {LiveReports} from './diagnostics.mjs'

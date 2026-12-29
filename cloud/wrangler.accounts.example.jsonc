@@ -18,5 +18,7 @@
       "database_name": "heroes-async-stage-a",
       "database_id": "REPLACE_WITH_YOUR_D1_ID"
     }
-  ]
+  ],
+  "durable_objects": {"bindings":[{"name":"LIVE_REPORTS","class_name":"LiveReports"}]},
+  "migrations": [{"tag":"live-reports-v1","new_sqlite_classes":["LiveReports"]}]
 }
