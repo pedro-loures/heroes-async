@@ -4,7 +4,25 @@
 
 `+` Added · `*` Changed or fixed · `-` Removed
 
-[Alphamigos Alpha 2](#alphamigos-alpha-2) · [Archive maintenance](#archive-maintenance) · [Save archive](#save-archive) · [Alphamigos with chat](#alphamigos-with-chat) · [Alphamigos](#alphamigos) · [Windows pilot](#windows-pilot)
+[Alphamigos 2.0.1](#alphamigos-201) · [Alphamigos Alpha 2](#alphamigos-alpha-2) · [Archive maintenance](#archive-maintenance) · [Save archive](#save-archive) · [Alphamigos with chat](#alphamigos-with-chat) · [Alphamigos](#alphamigos) · [Windows pilot](#windows-pilot)
+
+## Alphamigos 2.0.1
+
+[Release notes](https://github.com/pedro-loures/heroes-async/releases/tag/alphamigos-2.0.1) · [Full diff](https://github.com/pedro-loures/heroes-async/compare/alphamigos-alpha-2...alphamigos-2.0.1)
+
+### Lobby and alerts
+
+- `*` The Windows lobby shows each game's name, day, your colour and status in a table.
+- `*` If a game link is out of date, the Windows lobby keeps the selection empty until you choose a game.
+- `+` Mute alerts for individual games in the Windows or browser lobby.
+- `+` Windows and browser players can get alerts when a player joins or a new chat message arrives.
+- `+` The Windows app uses separate sounds for player joins and new chat messages.
+
+### Installation and updates
+
+- `*` Windows Setup now handles OneDrive ZIP links that redirect before the download starts.
+- `*` Windows players on Alphamigos Alpha 2 can install 2.0.1 from **Options → Check for updates**. Finish your turn and let it sync before updating.
+- `*` The Windows x64 installer and matching source are included. The experimental Ubuntu package and its matching source are unchanged from Alpha 2.
 
 ## Alphamigos Alpha 2
 
