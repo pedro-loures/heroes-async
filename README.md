@@ -10,7 +10,7 @@
 
 Optional diagnostic sharing starts off. Change it under Options > Logs. Choose **Options → Send a bug report or suggestion** even if log sharing is off. Avoid including passwords or personal details.
 
-**[Download Alphamigos for Windows x64](https://github.com/pedro-loures/heroes-async/releases/download/alphamigos-alpha-2/Heroes-Async-Online-Setup.exe)**  ·  **[Open the Cloudflare lobby](https://heroes-async-stage-a.ploures2.workers.dev/)**  ·  [Alphamigos release notes](https://github.com/pedro-loures/heroes-async/releases/tag/alphamigos-alpha-2)
+**[Download Alphamigos for Windows x64](https://github.com/pedro-loures/heroes-async/releases/download/alphamigos-alpha-2/Heroes-Async-Online-Setup.exe)**  ·  **[Open the Cloudflare lobby](https://heroes-async-stage-a.ploures2.workers.dev/)**  ·  [Full Alpha changelog](CHANGELOG.md)  ·  [Alphamigos release notes](https://github.com/pedro-loures/heroes-async/releases/tag/alphamigos-alpha-2)
 
 ## Start your first game
 
