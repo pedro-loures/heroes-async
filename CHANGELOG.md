@@ -4,7 +4,14 @@
 
 `+` Added · `*` Changed or fixed · `-` Removed
 
-[Alphamigos 2.0.1](#alphamigos-201) · [Alphamigos Alpha 2](#alphamigos-alpha-2) · [Archive maintenance](#archive-maintenance) · [Save archive](#save-archive) · [Alphamigos with chat](#alphamigos-with-chat) · [Alphamigos](#alphamigos) · [Windows pilot](#windows-pilot)
+[Alphamigos 2.0.2](#alphamigos-202) · [Alphamigos 2.0.1](#alphamigos-201) · [Alphamigos Alpha 2](#alphamigos-alpha-2) · [Archive maintenance](#archive-maintenance) · [Save archive](#save-archive) · [Alphamigos with chat](#alphamigos-with-chat) · [Alphamigos](#alphamigos) · [Windows pilot](#windows-pilot)
+
+## Alphamigos 2.0.2
+
+[Release notes](https://github.com/pedro-loures/heroes-async/releases/tag/alphamigos-2.0.2) · [Full diff](https://github.com/pedro-loures/heroes-async/compare/alphamigos-2.0.1...alphamigos-2.0.2)
+
+- `+` Sign in and My games now show the browser version and open GitHub or the changelog in a new tab.
+- Windows and Ubuntu downloads are unchanged from 2.0.1.
 
 ## Alphamigos 2.0.1
 

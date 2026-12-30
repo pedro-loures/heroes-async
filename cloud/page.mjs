@@ -4,6 +4,10 @@ import {form,setup} from './setup.mjs'
 import hota from './hota.json'
 import {style} from './lobby-style.mjs'
 import {artwork} from './lobby-art.mjs'
+// Update this version when cutting a release. The label and release link share it.
+const releaseVersion='2.0.2'
+const repositoryUrl='https://github.com/pedro-loures/heroes-async'
+const releaseUrl=repositoryUrl+'/releases/tag/alphamigos-'+releaseVersion
 export default `<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Heroes Async · Private games</title><style>${style}</style>
@@ -60,7 +64,12 @@ ${form}</div>
 <p class="help">VCMI Team · <a href="https://github.com/vcmi/vcmi-assets" target="_blank" rel="noopener noreferrer">VCMI Project asset sources and contributors</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>. Ubuntu replaces the timer warning sound, omits seven tutorial videos, and normalizes text line endings. This credit covers VCMI Project assets only. Third-party files retain their own terms.</p>
 <progress id="linuxProgress" hidden></progress><div id="linuxState" role="status"></div></div>
 </div></details></footer>
-</section></main>
+</section>
+<footer role="contentinfo" aria-label="Alphamigos release" style="display:flex;flex-wrap:wrap;justify-content:center;gap:.35em .55em;margin:1rem 0 0">
+<span>Alphamigos ${releaseVersion}</span><span aria-hidden="true">·</span>
+<a style="color:var(--gold)" href="${repositoryUrl}" target="_blank" rel="noopener noreferrer">GitHub</a><span aria-hidden="true">·</span>
+<a style="color:var(--gold)" href="${releaseUrl}" target="_blank" rel="noopener noreferrer">Changelog</a>
+</footer></main>
 ${chatPanel}
 <script>
 const el=id=>document.getElementById(id),colors=['Red','Blue','Tan','Green','Orange','Purple','Teal','Pink']
