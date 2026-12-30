@@ -10,16 +10,31 @@ export const chatPanel=`
 </dialog>`
 
 export const chatScript=`
-let thread=null,unread=new Set()
+let chatAvailable=true,badgeRequest=0,thread=null,unread=new Set()
 function badges(){
  for(const b of document.querySelectorAll('[data-thread]'))
   b.textContent=unread.has(b.dataset.thread)?'Chat · New messages':'Chat'
 }
 async function updateBadges(){
- const session=epoch
+ if(!chatAvailable)return
+ const session=epoch,request=++badgeRequest
  try{
-  const games=await(await api('/chat')).json()
-  if(session===epoch){unread=new Set(games);badges()}
+  const response=await api('/chat')
+  if(session!==epoch||request!==badgeRequest)return
+  // The development Worker predates the hosted chat routes.
+  if(!response){
+   chatAvailable=false
+   for(const button of document.querySelectorAll('[data-thread]'))button.remove()
+   el('notice').textContent='Chat is unavailable on this server.'
+   return
+  }
+  const games=await response.json()
+  if(!Array.isArray(games)||games.some(id=>typeof id!=='string'))throw Error()
+  if(session===epoch&&request===badgeRequest){
+   unread=new Set(games)
+   alerts.chat(unread)
+   badges()
+  }
  }catch(e){if(session===epoch)el('notice').textContent='Chat is temporarily unavailable.'}
 }
 function closeThread(){
@@ -61,7 +76,7 @@ async function loadThread(t,older=false){
    const seen=t.last
    await api(t.path,JSON.stringify({seen}))
    if(thread!==t)return
-   t.seen=seen;unread.delete(t.game);badges()
+   t.seen=seen;badgeRequest++;unread.delete(t.game);alerts.read(t.game);badges()
   }
  }catch(e){if(thread===t)el('chatStatus').textContent='Could not refresh chat. Trying again soon.'}
 }

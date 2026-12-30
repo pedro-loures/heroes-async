@@ -15,7 +15,7 @@ import zipfile
 TOOLS = Path(__file__).resolve().parent
 ROOT = TOOLS.parent
 SETUP = 'Heroes-Async-Online-Setup.exe'
-PLAYER_SIZE = 157458868
+PLAYER_SIZE = 157466685
 SOURCES = ('CloudFolder.cs', 'CloudZip.cs', 'GameSource.cs', 'LocalLogs.cs',
            'HotASetup.cs', 'WindowsSetup.cs')
 

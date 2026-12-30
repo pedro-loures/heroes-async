@@ -93,7 +93,7 @@ with zipfile.ZipFile(root/'downloads/Heroes-Async-Windows-Pilot.zip') as source,
     manifest['runtime/HeroesAsyncVCMI.exe']=hashlib.sha256(data).hexdigest()
     out.writestr('HeroesAsync/runtime/HeroesAsyncVCMI.exe',data)
     out.writestr('HeroesAsync/runtime.json',json.dumps(manifest,indent=2))
-    for module in ('engine','game_chat','mod_snapshot','mod_selection','mod_map_inventory','mod_map_validation','mod_map_runtime','hota','map_inventory','roster','scenarios','windows_player','windows_mods','windows_sync','windows_rooms','windows_signin','windows_diagnostics','update_state'):
+    for module in ('engine','game_chat','mod_snapshot','mod_selection','mod_map_inventory','mod_map_validation','mod_map_runtime','hota','map_inventory','roster','scenarios','windows_player','windows_mods','windows_sync','turn_alerts','windows_rooms','windows_signin','windows_diagnostics','update_state'):
         out.write(root/'platform_app'/(module+'.py'),'HeroesAsync/platform_app/'+module+'.py')
     for module in ('lobby_art','lobby_theme','scenario_art','desktop_picker','player_preferences','release_check','release_verifier'):
         out.write(root/'platform_app'/(module+'.py'),'HeroesAsync/platform_app/'+module+'.py')

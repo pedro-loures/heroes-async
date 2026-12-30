@@ -151,10 +151,6 @@ class Client:
         if os.name=='nt' and self.folder.drive.endswith(':'):
             self.folder=type(self.folder)('\\\\?\\'+str(self.folder.resolve()))
         self.folder.mkdir(parents=True, exist_ok=True)
-        import game_chat
-        game_chat.retry(self)
-        try:self.unread=set(json.loads(self.fetch('/chat')[0]))
-        except (Offline,ValueError):self.unread=set()
         return state
 
     def pending(self, g):
@@ -263,6 +259,10 @@ class Client:
                     engine.record('Pending turn failed',exc)
                     problems[g['game']]=str(exc)
         if sent:state=self.games()
+        import game_chat
+        import turn_alerts
+        game_chat.retry(self)
+        turn_alerts.refresh_unread(self, Offline)
         state['problems']=problems
         return state
 
@@ -574,6 +574,33 @@ def show_chat(parent,client,game,names):
     request_page()
     parent.wait_window(box)
 
+def lobby_work_area(win):
+    """Return the current monitor's usable client size in Tk's coordinates."""
+    if os.name == 'nt':
+        import ctypes as ct
+        from ctypes import wintypes as w
+
+        class MonitorInfo(ct.Structure):
+            _fields_ = [('size',w.DWORD),('display',w.RECT),('work',w.RECT),('flags',w.DWORD)]
+
+        user = ct.WinDLL('user32')
+        monitor = user.MonitorFromWindow
+        monitor.argtypes,monitor.restype = (w.HWND,w.DWORD),w.HANDLE
+        get_info = user.GetMonitorInfoW
+        get_info.argtypes,get_info.restype = (w.HANDLE,ct.POINTER(MonitorInfo)),w.BOOL
+        rect = user.GetWindowRect
+        rect.argtypes,rect.restype = (w.HWND,ct.POINTER(w.RECT)),w.BOOL
+        hwnd = int(win.wm_frame(),0)
+        info = MonitorInfo(size=ct.sizeof(MonitorInfo))
+        outer = w.RECT()
+        if get_info(monitor(hwnd,2),ct.byref(info)) and rect(hwnd,ct.byref(outer)):
+            chrome_x = max(0,outer.right-outer.left-win.winfo_width())
+            chrome_y = max(0,outer.bottom-outer.top-win.winfo_height())
+            return (max(1,info.work.right-info.work.left-chrome_x),
+                    max(1,info.work.bottom-info.work.top-chrome_y))
+    return win.winfo_vrootwidth(),win.winfo_vrootheight()
+
+
 def lobby(root,process,setup,names,*,standalone=False,account=None,on_signout=None,launch_id=None):
     import tkinter as tk
     from tkinter import ttk,simpledialog
@@ -601,21 +628,47 @@ def lobby(root,process,setup,names,*,standalone=False,account=None,on_signout=No
         remember=tk.BooleanVar(win,value=False)
         remember_box=ttk.Checkbutton(panel,text='Keep me signed in on this computer',variable=remember)
         if not getattr(engine,'LINUX',False):remember_box.pack(anchor='w',pady=(0,6))
-    info = ttk.Label(panel,text='Paste the login code from your pilot organizer. If you have a game invitation, use it after you sign in. You can set up Heroes III later.',
+    footer = ttk.Frame(panel)
+    footer.pack(side='bottom',fill='x')
+    info = ttk.Label(footer,text='Paste the login code from your pilot organizer. If you have a game invitation, use it after you sign in. You can set up Heroes III later.',
                      wraplength=510)
-    info.pack(anchor='w',pady=6)
-    games = tk.Listbox(panel,width=61,height=7,font=('Georgia',11),exportselection=False,
-                       bg=theme.NAVY,fg=theme.INK,selectbackground='#294d89',selectforeground=theme.GOLD,
-                       bd=2,relief='sunken',highlightcolor=theme.GOLD,highlightbackground=theme.BRASS)
-    seats = tk.Frame(panel,bg=theme.NAVY)
-    controls = ttk.Frame(panel)
-    controls.pack(fill='x',pady=8)
+    info.pack(anchor='w',pady=3)
+    footer.bind('<Configure>',lambda event:info.configure(wraplength=max(1,event.width-4)))
+    from functools import lru_cache
+    from tkinter import font as tkfont
+    table_font = tkfont.Font(root=win,family='Georgia',size=11)
+    style = ttk.Style(win)
+    style.configure('Lobby.Table.Treeview',background=theme.NAVY,fieldbackground=theme.NAVY,
+                    foreground=theme.INK,font=table_font,rowheight=table_font.metrics('linespace')+10)
+    style.map('Lobby.Table.Treeview',background=[('selected','#294d89')],
+              foreground=[('selected',theme.GOLD)])
+    style.configure('Lobby.Table.Treeview.Heading',foreground=theme.INK,background=theme.LEATHER)
+    table = ttk.Frame(panel)
+    games = ttk.Treeview(table,columns=('map','day','seat','status'),show='headings',
+                         selectmode='browse',height=2,style='Lobby.Table.Treeview')
+    bar = ttk.Scrollbar(table,orient='vertical',command=games.yview)
+    games.configure(yscrollcommand=bar.set)
+    bar.pack(side='right',fill='y')
+    games.pack(side='left',fill='both',expand=True)
+    for key,label in (('map','Game'),('day','Day'),('seat','Your colour'),('status','Status')):
+        games.heading(key,text=label,anchor='w')
+        games.column(key,width=60,minwidth=0,stretch=False)
+    games.tag_configure('active',foreground=theme.GOLD)
+    table_labels = {}
+    column_layout_width = None
+    games.bind('<Configure>',lambda event:layout_columns(event.width))
+    seats = tk.Frame(footer,bg=theme.NAVY)
+    controls = ttk.Frame(footer)
+    controls.pack(fill='x',pady=4)
+    import turn_alerts
+    alerts = turn_alerts.Alerts(root, data=DATA)
     results = Queue()
     client = None
     rows = []
     problems = {}
     busy = False
     due = None
+    stale_link = False
 
     def start(fn, message):
         nonlocal busy,due
@@ -624,6 +677,7 @@ def lobby(root,process,setup,names,*,standalone=False,account=None,on_signout=No
         due = None
         info.config(text=message)
         for b in buttons:b.config(state='disabled')
+        update_selected_actions()
         def work():
             try:results.put(fn())
             except Exception as exc:
@@ -633,7 +687,7 @@ def lobby(root,process,setup,names,*,standalone=False,account=None,on_signout=No
         win.after(100,finish)
 
     def finish():
-        nonlocal busy,rows,due,problems,launch_id
+        nonlocal busy,rows,due,problems,launch_id,stale_link
         try:result = results.get_nowait()
         except Empty:
             win.after(100,finish)
@@ -643,12 +697,14 @@ def lobby(root,process,setup,names,*,standalone=False,account=None,on_signout=No
         play.config(state='disabled')
         if isinstance(result,str):
             info.config(text=result)
+            update_selected_actions()
             return
         if isinstance(result,Exception):
             info.config(text=str(result) if isinstance(result,(Offline,ValueError,RuntimeError))
                         else 'Sync failed. Check your connection and disk space. Retry to resume.')
             if not entry.winfo_manager():
                 due = win.after(30000,reload_games)
+            update_selected_actions()
             return
         if 'settings_saved' in result:
             choose()
@@ -701,16 +757,19 @@ def lobby(root,process,setup,names,*,standalone=False,account=None,on_signout=No
         entry.pack_forget()
         title.config(text='My games' if account else result['player']+'   /   My games')
         close.config(text='Sign out')
-        games.pack(before=info,pady=10,fill='both',expand=True)
+        table.pack(pady=(4,0),fill='both',expand=True)
         play.pack(side='left',padx=(0,8))
         create.pack(side='left')
         invite.pack(side='left',padx=8)
         options_row.pack(fill='x',before=controls)
-        selected = games.curselection()
-        prev = rows[selected[0]]['game'] if selected else None
-        games.delete(0,'end')
+        selected = games.selection()
+        prev = selected[0] if selected else None
+        games.delete(*games.get_children())
+        table_labels.clear()
         rows = result['games']
         problems = result.get('problems',{})
+        if account:
+            alerts.observe(client, rows, problems)
         pick = None
         import hota
         titles=map_inventory.report(DATA)['titles']
@@ -727,38 +786,90 @@ def lobby(root,process,setup,names,*,standalone=False,account=None,on_signout=No
             label=titles.get(key,'Local map')+' · '+key[4:12] if key.startswith('map-') else key
             if len(room.get('humans',[]))==1:label='Solo · '+label
             if account and g['game'] in getattr(client,'unread',set()):label='New chat · '+label
-            games.insert('end',f"{label}  ·  {g['game'][:8]}  ·  Day {g['day']}  ·  {names[g['seat']]}  ·  {status}")
-            if status=='Your turn':games.itemconfig('end',fg=theme.GOLD)
-            if prev==g['game'] or (pick is None and status=='Your turn'):pick=i
+            suffix=f"  ·  {g['game'][:8]}"
+            table_labels[g['game']] = (label,suffix,status)
+            games.insert('','end',iid=g['game'],
+                         values=(fit_cell(label,'map',suffix),g['day'],names[g['seat']],fit_cell(status,'status')),
+                         tags=('active',) if status=='Your turn' else ())
+            if pick is None and status=='Your turn':pick=i
+        pick = next((i for i,g in enumerate(rows) if g['game']==prev),pick)
         if 'focus' in result:
             pick=next((i for i,g in enumerate(rows) if g['game']==result['focus']),pick)
         requested=launch_id
         launch_id=None
         if requested:
             pick=web_turn(rows,requested)
-        if rows:
-            games.selection_set(pick or 0)
-            games.see(pick or 0)
+            stale_link=pick is None
+        if rows and not stale_link:
+            key=rows[pick or 0]['game']
+            games.selection_set(key)
+            games.focus(key)
+            games.see(key)
         info.config(text='Synced. End Turn submits automatically. Checking every 30 seconds.'
                     if rows else 'No games yet. Choose New game or Join game.')
         choose()
-        if account and getattr(client,'play_changes',None):
+        if not stale_link and account and getattr(client,'play_changes',None):
             info.config(text='Your game settings will sync automatically when connected. Keep the lobby open.')
-        elif account and client.preferences is None:
+        elif not stale_link and account and client.preferences is None:
             info.config(text='Could not load settings. Choose Options → Sync now to try again.')
-        if remember_error:info.config(text='Signed in for now. Your saved sign-in could not be updated.')
+        if remember_error and not stale_link:info.config(text='Signed in for now. Your saved sign-in could not be updated.')
         due = win.after(30000,reload_games)
-        if requested:
-            if pick is None:
-                games.selection_clear(0,'end')
-                choose()
-                info.config(text='This link is no longer available. Check your account and refresh the web lobby.')
-            elif rows[pick]['game'] not in problems and not client.pending(rows[pick]).exists():
+        if requested and pick is not None:
+            if rows[pick]['game'] not in problems and not client.pending(rows[pick]).exists():
                 launch()
 
+    def selected_game():
+        selection = games.selection()
+        return next((row for row in rows if selection and row['game']==selection[0]),None)
+
+    def can_copy(game):
+        room = (game or {}).get('room') or {}
+        return any(choice is None and seat not in room.get('pending',[])
+                   for seat,choice in zip(room.get('humans',[]),room.get('choices',[])))
+
+    def update_selected_actions():
+        game = selected_game()
+        code = game['game'] if not busy and can_copy(game) else ''
+        if code != code_value.get():
+            code_field.selection_clear()
+            code_value.set(code)
+            code_field.xview_moveto(0)
+        if code:
+            code_row.pack(before=controls,fill='x',pady=(3,0))
+        else:
+            code_row.pack_forget()
+        copy.config(state='normal' if code else 'disabled')
+        key = game['game'] if game and account and alerts.path and not busy else None
+        mute.config(state='normal' if key else 'disabled',
+                    text='Unmute game' if key and key in alerts.settings['mute'] else 'Mute game',
+                    command=lambda:toggle_mute(key))
+        if table.winfo_manager():
+            schedule_fit()
+
+    def toggle_mute(key):
+        game = selected_game()
+        if busy or not key or not game or game['game'] != key or not alerts.path:
+            return 'break'
+        muted = set(alerts.settings['mute'])
+        (muted.discard if key in muted else muted.add)(key)
+        updated = {**alerts.settings,'mute':sorted(muted)}
+        try:
+            tmp = alerts.path.with_suffix('.tmp')
+            tmp.write_text(json.dumps(updated))
+            os.replace(tmp,alerts.path)
+        except OSError:
+            info.config(text='Could not save notifications. Please try again.')
+            return 'break'
+        alerts.previous.pop(key,None)
+        alerts.settings = updated
+        update_selected_actions()
+        return 'break'
+
     def choose(event=None):
-        sel = games.curselection()
-        g = rows[sel[0]] if sel else None
+        nonlocal stale_link
+        g = selected_game()
+        if g:
+            stale_link = False
         if account:
             multiplayer=g and len((g.get('room') or {}).get('humans',[]))!=1
             if multiplayer:
@@ -771,20 +882,17 @@ def lobby(root,process,setup,names,*,standalone=False,account=None,on_signout=No
                     state='normal' if not busy and g and not problem and (needs_setup(g) or g['active']==g['seat']) else 'disabled')
         waiting=g and None in (g.get('room') or {}).get('choices',[])
         theme.show_seats(seats,info,g,names,roster.MAPS)
-        open_seats=waiting and any(c is None and s not in g['room'].get('pending',[])
-                                   for s,c in zip(g['room']['humans'],g['room']['choices']))
-        if open_seats:
-            copy.pack(side='left',padx=(0,8))
-        else:
-            copy.pack_forget()
-        copy.config(state='normal' if not busy and open_seats else 'disabled')
-        if event is not None and not busy:
+        open_seats=can_copy(g)
+        update_selected_actions()
+        if not busy and stale_link:
+            info.config(text='This link is no longer available. Check your account and refresh the web lobby.')
+        elif event is not None and not busy:
             info.config(text='End Turn submits automatically. Checking every 30 seconds.' if g else 'Select a game to see its actions.')
         if not busy and problem:info.config(text='Return retained. '+problem)
         elif not busy and needs_setup(g):info.config(text='Your colour is reserved. Choose Finish setup to select your faction, hero and bonus.')
         elif not busy and waiting and not open_seats:
             info.config(text='Waiting for other players to finish setup in the app.')
-        elif not busy and waiting:info.config(text='Copy the game code and share it privately with invited players. Each player signs in separately.')
+        elif not busy and waiting:info.config(text='Share this code privately. Each player signs in separately.')
         elif not busy and g and len((g.get('room') or {}).get('humans',[]))==1 and g['active'] is not None:
             info.config(text='Solo game. End Turn lets the computer play and saves your next day automatically. Wait for sync before switching devices.')
 
@@ -817,17 +925,18 @@ def lobby(root,process,setup,names,*,standalone=False,account=None,on_signout=No
             reload_games()
 
     def open_chat():
-        if busy or not games.curselection():return
-        game=rows[games.curselection()[0]]
+        game=selected_game()
+        if busy or not game:return
         show_chat(win,client,game,names)
         if not standalone:win.grab_set()
         reload_games()
 
     def copy_code():
-        sel=games.curselection()
-        if not sel:return
+        game = selected_game()
+        if busy or not can_copy(game) or code_value.get() != game['game']:
+            return
         win.clipboard_clear()
-        win.clipboard_append(rows[sel[0]]['game'])
+        win.clipboard_append(game['game'])
         info.config(text='Invitation code copied. Share only with invited players.')
 
     def join(code,choice):
@@ -919,9 +1028,8 @@ def lobby(root,process,setup,names,*,standalone=False,account=None,on_signout=No
         reload_games()
 
     def launch():
-        sel = games.curselection()
-        if busy or not sel or getattr(getattr(root,'updates',None),'installing',False):return
-        g = rows[sel[0]]
+        g = selected_game()
+        if busy or not g or getattr(getattr(root,'updates',None),'installing',False):return
         if (engine.MAC or getattr(engine,'LINUX',False)) and (g.get('room') or {}).get('modSet'):
             info.config(text='Open this modded game in Heroes Async on Windows.')
             return
@@ -954,6 +1062,7 @@ def lobby(root,process,setup,names,*,standalone=False,account=None,on_signout=No
             except OSError:
                 info.config(text='Could not remove your saved sign-in. Check your account permissions.')
                 return
+            alerts.close()
             panel.shell.destroy()
             on_signout(client)
             return
@@ -963,10 +1072,12 @@ def lobby(root,process,setup,names,*,standalone=False,account=None,on_signout=No
                 info.config(text='Could not remove the saved sign-in. Check your account permissions.')
                 return
             client=None
+            alerts.close()
             panel.shell.destroy()
             lobby(root,process,setup,names,standalone=True)
         else:
             client=None
+            alerts.close()
             win.destroy()
 
     login = ttk.Button(controls,text='Sign in',command=signin)
@@ -975,11 +1086,17 @@ def lobby(root,process,setup,names,*,standalone=False,account=None,on_signout=No
     check.pack(side='left',padx=8)
     create = ttk.Button(controls,text='New game',command=lambda:manage(True))
     invite = ttk.Button(controls,text='Join game',command=lambda:manage(False))
-    copy = ttk.Button(controls,text='Copy code',command=copy_code)
+    code_row = ttk.Frame(footer)
+    code_value = tk.StringVar(win)
+    ttk.Label(code_row,text='Invitation code').pack(side='left',padx=(0,8))
+    code_field = ttk.Entry(code_row,textvariable=code_value,width=28,state='readonly',exportselection=False)
+    code_field.pack(side='left',fill='x',expand=True,padx=(0,8))
+    copy = ttk.Button(code_row,text='Copy code',command=copy_code,state='disabled')
+    copy.pack(side='right')
     play = ttk.Button(controls,text='Play turn',command=launch,style='Gold.TButton')
     close = ttk.Button(controls,text='Close',command=lambda:leave(True))
     close.pack(side='right')
-    options_row=ttk.Frame(panel)
+    options_row=ttk.Frame(footer)
     options=ttk.Menubutton(options_row,text='Options',takefocus=True)
     menu=tk.Menu(options,tearoff=False)
     options.configure(menu=menu)
@@ -989,6 +1106,11 @@ def lobby(root,process,setup,names,*,standalone=False,account=None,on_signout=No
         menu.add_command(label='Mods',command=lambda:open_mods(win))
     if account:
         menu.add_command(label='Settings',command=edit_settings)
+        def notifications():
+            game = selected_game()
+            alerts.options(win,game['game'] if game else None)
+            update_selected_actions()
+        menu.add_command(label='Notifications',command=notifications)
     if not (engine.MAC or getattr(engine,'LINUX',False)):
         menu.add_command(label='Logs',command=lambda:log_options(win))
     if account and not (engine.MAC or getattr(engine,'LINUX',False)):
@@ -998,8 +1120,94 @@ def lobby(root,process,setup,names,*,standalone=False,account=None,on_signout=No
     if account:
         chat_button=ttk.Button(options_row,text='Chat',command=open_chat,state='disabled')
         buttons+=(chat_button,)
-    games.bind('<<ListboxSelect>>',choose)
-    games.bind('<Double-1>',lambda e:play.invoke())
+    mute=ttk.Button(options_row,text='Mute game',state='disabled',takefocus=True)
+    if account:
+        mute.pack(side='left')
+        def mute_selected(event):
+            game = selected_game()
+            return toggle_mute(game['game'] if game else None)
+        games.bind('<Alt-m>',mute_selected)
+
+    def fit_lobby(event=None):
+        if event is not None and event.widget is not win:
+            return
+        if not games.winfo_exists() or not table.winfo_manager() or not win.winfo_ismapped():
+            return
+        width,height = lobby_work_area(win)
+        # The Listbox's request is only two rows. Reserve the footer before it.
+        minimum = (min(width,max(480,footer.winfo_reqwidth()+max(90,panel.horizontal_inset))),
+                   min(height,max(win.minsize()[1],win.winfo_reqheight())))
+        if win.minsize()!=minimum:
+            win.minsize(*minimum)
+        if win.winfo_width()>width or win.winfo_height()>height:
+            win.geometry(f'{min(width,win.winfo_width())}x{min(height,win.winfo_height())}')
+
+    fit_pending = None
+
+    def schedule_fit(event=None):
+        nonlocal fit_pending
+        if event is not None and event.widget is not win:
+            return
+        if fit_pending is None:
+            fit_pending = win.after_idle(finish_fit)
+
+    def finish_fit():
+        nonlocal fit_pending
+        fit_pending = None
+        fit_lobby()
+
+    handler = win.bind('<Configure>',schedule_fit,add='+')
+    def remove_fit(event):
+        if event.widget is panel.shell:
+            win.unbind('<Configure>',handler)
+            if fit_pending is not None:
+                win.after_cancel(fit_pending)
+            win.minsize(*initial_minimum)
+    initial_minimum = win.minsize()
+    panel.shell.bind('<Destroy>',remove_fit,add='+')
+    @lru_cache(maxsize=512)
+    def fit_label(text,available,suffix):
+        if table_font.measure(text+suffix)<=available:
+            return text+suffix
+        ellipsis=chr(8230)
+        if table_font.measure(ellipsis+suffix)>available:
+            suffix=''
+        low,high=0,len(text)
+        while low<high:
+            mid=(low+high+1)//2
+            if table_font.measure(text[:mid]+ellipsis+suffix)<=available:
+                low=mid
+            else:
+                high=mid-1
+        return text[:low].rstrip()+ellipsis+suffix
+
+    def fit_cell(text,column,suffix=''):
+        return fit_label(text,max(0,games.column(column,'width')-8),suffix)
+
+    def layout_columns(width):
+        nonlocal column_layout_width
+        if width == column_layout_width:
+            return
+        column_layout_width = width
+        border = 4
+        available = max(4,width-border)
+        day = min(table_font.measure(' Day ')+12,available//8)
+        seat = min(table_font.measure(' Your colour ')+12,available//5)
+        status = min(table_font.measure(' Waiting for players ')+12,available//3)
+        for column,size in (('map',available-day-seat-status),('day',day),('seat',seat),('status',status)):
+            if games.column(column,'width')!=size:
+                games.column(column,width=size)
+        for key,(label,suffix,caption) in table_labels.items():
+            games.set(key,'map',fit_cell(label,'map',suffix))
+            games.set(key,'status',fit_cell(caption,'status'))
+
+    def play_selected(event):
+        if event.type.name=='KeyPress' or games.identify_row(event.y) in games.selection():
+            play.invoke()
+
+    games.bind('<<TreeviewSelect>>',choose)
+    games.bind('<Double-1>',play_selected)
+    games.bind('<Return>',play_selected)
     entry.bind('<Return>',lambda e:login.invoke())
     win.protocol('WM_DELETE_WINDOW',leave)
     if account and hasattr(root,'updates'):

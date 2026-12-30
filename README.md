@@ -6,11 +6,11 @@
 
 **Alphamigos Alpha 2** supports Windows x64 and experimental Ubuntu. Everyone in a game should use the same release.
 
-[Experimental Ubuntu package](https://github.com/pedro-loures/heroes-async/releases/download/alphamigos-alpha-2/heroes-async-linux.deb) and [Ubuntu source](https://github.com/pedro-loures/heroes-async/releases/download/alphamigos-alpha-2/Heroes-Async-Linux-Source.zip). The instructions below cover Windows.
+[Experimental Ubuntu package](https://github.com/pedro-loures/heroes-async/releases/download/alphamigos-2.0.1/heroes-async-linux.deb) and [Ubuntu source](https://github.com/pedro-loures/heroes-async/releases/download/alphamigos-2.0.1/Heroes-Async-Linux-Source.zip). The instructions below cover Windows.
 
 Optional diagnostic sharing starts off. Change it under Options > Logs. Choose **Options → Send a bug report or suggestion** even if log sharing is off. Avoid including passwords or personal details.
 
-**[Download Alphamigos for Windows x64](https://github.com/pedro-loures/heroes-async/releases/download/alphamigos-alpha-2/Heroes-Async-Online-Setup.exe)**  ·  **[Open the Cloudflare lobby](https://heroes-async-stage-a.ploures2.workers.dev/)**  ·  [Full Alpha changelog](CHANGELOG.md)  ·  [Alphamigos release notes](https://github.com/pedro-loures/heroes-async/releases/tag/alphamigos-alpha-2)
+**[Download Alphamigos for Windows x64](https://github.com/pedro-loures/heroes-async/releases/download/alphamigos-2.0.1/Heroes-Async-Online-Setup.exe)**  ·  **[Open the Cloudflare lobby](https://heroes-async-stage-a.ploures2.workers.dev/)**  ·  [Full Alpha changelog](CHANGELOG.md)  ·  [Alphamigos release notes](https://github.com/pedro-loures/heroes-async/releases/tag/alphamigos-2.0.1)
 
 ## Start your first game
 
@@ -43,8 +43,8 @@ If an update fails, reopen Heroes Async and check again when you’re online. Ke
 
 ## Source and licenses
 
-- [Windows engine source](https://github.com/pedro-loures/heroes-async/releases/download/alphamigos-alpha-2/Heroes-Async-Engine-Source.zip) includes `ENGINE-LICENSE.txt`, `COPYING.GPLv3`, `R006-BUILD-NOTES.md`, `third-party/qt/README.txt` and `third-party/README.txt`.
-- [Ubuntu source](https://github.com/pedro-loures/heroes-async/releases/download/alphamigos-alpha-2/Heroes-Async-Linux-Source.zip) includes `BUILD.md` and `notices/README.txt`.
+- [Windows engine source](https://github.com/pedro-loures/heroes-async/releases/download/alphamigos-2.0.1/Heroes-Async-Engine-Source.zip) includes `ENGINE-LICENSE.txt`, `COPYING.GPLv3`, `R006-BUILD-NOTES.md`, `third-party/qt/README.txt` and `third-party/README.txt`.
+- [Ubuntu source](https://github.com/pedro-loures/heroes-async/releases/download/alphamigos-2.0.1/Heroes-Async-Linux-Source.zip) includes `BUILD.md` and `notices/README.txt`.
 - [Desktop app](platform_app/) · [Windows setup](tools/WindowsSetup.cs) · [Build constants](build/Build.cs) · [Rebuild Windows Setup](tools/WINDOWS-SETUP.md) · [Build tools](tools/) · [Windows runtime terms](tools/windows-terms.txt)
 - [Release checksums](release/sha256.json) · [Windows engine versions](release/engine.json) · [Ubuntu engine version](release/linux-engine.json)
 

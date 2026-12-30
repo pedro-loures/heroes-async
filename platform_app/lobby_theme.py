@@ -100,21 +100,30 @@ def panel(win,data,*,wide=False,dialog=False,scenario=False):
     inner=tk.Frame(surface,bg=BLUE,padx=0 if scenario else 9,pady=0 if scenario else 6)
     inner.pack(fill='both',expand=True,padx=pad,pady=pad)
     inner.shell=outer
+    inner.horizontal_inset = 2 * (6 + int(rim.cget('bd')) + inset + pad + int(inner.cget('padx')))
     if side:
-        def adjust(event):
-            if event.widget is not win or not outer.winfo_exists():return
-            # Keep controls visible at high DPI and on small screens.
-            if event.width<rim.winfo_reqwidth()+320:
-                side.pack_forget()
+        # Base sidebar visibility on the client width and scale. A wrapped
+        # label's requested width varies when the sidebar changes the viewport.
+        def adjust(event=None):
+            if event is not None and event.widget is not win:
+                return
+            if not outer.winfo_exists() or not win.winfo_ismapped():
+                return
+            scale = win.winfo_fpixels('1i') / 96
+            content_width = 718 if wide else 548
+            minimum = side.winfo_reqwidth() + round(content_width * scale)
+            if win.winfo_width() < minimum:
+                if side.winfo_manager():
+                    side.pack_forget()
             elif not side.winfo_manager():
                 side.pack(before=rim,side='left',fill='y')
-        win.update_idletasks()
-        if win.winfo_screenwidth()<(1110 if wide else 940):
-            side.pack_forget()
+
         def cleanup(event):
-            if event.widget is outer:win.unbind('<Configure>',handler)
-        # Remove exactly this view's resize handler on sign-out.
+            if event.widget is outer:
+                win.unbind('<Configure>',handler)
+                win.after_cancel(initial)
         handler=win.bind('<Configure>',adjust,add='+')
+        initial=win.after_idle(adjust)
         outer.bind('<Destroy>',cleanup)
     return inner
 

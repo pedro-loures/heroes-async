@@ -1,3 +1,4 @@
+import {notificationScript} from './notifications.mjs'
 import {chatPanel,chatScript} from './chat-panel.mjs'
 import {form,setup} from './setup.mjs'
 import hota from './hota.json'
@@ -28,6 +29,10 @@ export default `<!doctype html>
 <div id="controls"><div class="actions"><button id="refresh">Refresh</button><button id="getApp">Get Windows app</button><button id="exit">Sign out</button></div>
 <section id="join" hidden><label>Game invitation<input id="code" autocomplete="off" placeholder="Paste an invitation"></label><button id="check">Check invitation</button></section>
 ${form}</div>
+<details><summary>Settings · Notifications</summary>
+<p>Keep this lobby open. Background tabs may be delayed. Select Test sound to enable audio. New chat alerts appear once until the chat is read.</p>
+<div id="alertOptions"></div></details><p id="alertStatus" role="status"></p>
+<div id="alertStack" role="status" style="position:fixed;right:1rem;bottom:1rem;z-index:100"></div>
 <section id="games"></section>
 <section id="installer"><h3 id="installHeading">Get the app</h3>
 <p id="guidance" role="status"></p><div id="recommended"></div>
@@ -61,9 +66,11 @@ ${chatPanel}
 const el=id=>document.getElementById(id),colors=['Red','Blue','Tan','Green','Orange','Purple','Teal','Pink']
 ${artwork}
 let register=false,epoch=0,refreshId=0,lastState=''
+const joinChatOnly=true
+${notificationScript}
 ${chatScript}
 function reset(){
- closeThread();unread.clear()
+ alerts.reset();closeThread();unread.clear()
  epoch++;lastState='';el('account').reset()
  el('dashboard').hidden=true;el('entry').hidden=false;el('games').replaceChildren()
  el('setup').hidden=true;el('join').hidden=true;el('code').value=''
@@ -179,7 +186,8 @@ async function download(linux=false){
 async function refresh(background=false){
  const seq=++refreshId,session=epoch
  const state=await(await api('/games')).json()
- if(session!==epoch)return
+ if(session!==epoch||seq!==refreshId)return
+ alerts.observe(state)
  updateBadges()
  const snapshot=JSON.stringify(state)
  if(background&&snapshot===lastState)return
@@ -206,6 +214,7 @@ async function refresh(background=false){
    const button=add(box,'button',unread.has(g.game)?'Chat · New messages':'Chat',()=>openThread(g))
    button.dataset.thread=g.game
   }
+  alerts.mute(box,g.game)
   if(g.room){
    const {humans,choices,pending=[]}=g.room
    const seats=add(box,'div','');seats.className='seats'
@@ -297,13 +306,13 @@ el('showJoin').onclick=()=>{el('setup').hidden=true;el('join').hidden=!el('join'
 el('refresh').onclick=act(refresh)
 let checking=false
 async function checkTurns(){
- if(checking||document.hidden||el('dashboard').hidden||!el('setup').hidden||!el('join').hidden)return
+ if(checking||el('dashboard').hidden||!el('setup').hidden||!el('join').hidden)return
  checking=true
  try{await refresh(true)}catch(e){el('notice').textContent=e.message}
  finally{checking=false}
 }
 setInterval(checkTurns,30000)
-document.addEventListener('visibilitychange',checkTurns)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkTurns()})
 window.addEventListener('focus',checkTurns)
 ${setup}
 el('exit').onclick=act(async()=>{

@@ -40,7 +40,7 @@
   "vars": {
     "SAVE_RETENTION": "off",
     "SIGNUP_MODE": "closed",
-    "WINDOWS_UPDATE_SHA256": "e355e3aaf2fc0f1804a6779dd36dbf30b0c2114b7ec96eb486f2ca98581eae43"
+    "WINDOWS_UPDATE_SHA256": "13fbc9016e3ea44ef4d061e46ab0c90391d9c01694b4538a3ff2470b8bed3679"
   },
   "workers_dev": false
 }

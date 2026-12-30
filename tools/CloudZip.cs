@@ -9,6 +9,15 @@ using System.Web;
 
 static class CloudZip {
     const long Limit=8L*1024*1024*1024;
+    public static HttpClientHandler NewHandler(Uri source) {
+        if(!Allowed(source))throw new InvalidDataException("Unsupported download link.");
+        // OneDrive can set a cookie on the first redirect even for anonymous ZIPs.
+        // Each handler owns a fresh in-memory cookie jar for this download only.
+        return new HttpClientHandler {
+            AllowAutoRedirect=false, UseDefaultCredentials=false,
+            UseCookies=source.IdnHost=="1drv.ms" || source.IdnHost=="onedrive.live.com"
+        };
+    }
     public static bool Allowed(Uri u,bool redirect=false) {
         if(u==null || !u.IsAbsoluteUri || u.Scheme!="https" || !u.IsDefaultPort || u.UserInfo!="")return false;
         string host=u.IdnHost.ToLowerInvariant();

@@ -66,7 +66,7 @@ def build():
     files['cloud/maps.json']=root/'cloud/maps.json'
     files['platform_app/vcmi-catalog.json']=root/'platform_app/vcmi-catalog.json'
     files['platform_app/music.json']=root/'platform_app/music.json'
-    for n in ('engine','mod_snapshot','hota','map_inventory','roster','scenarios','windows_player','windows_mods','windows_sync','windows_rooms','windows_signin','update_state','lobby_art','lobby_theme','scenario_art','desktop_picker','release_check','release_verifier'):
+    for n in ('engine','mod_snapshot','hota','map_inventory','roster','scenarios','windows_player','windows_mods','windows_sync','turn_alerts','windows_rooms','windows_signin','update_state','lobby_art','lobby_theme','scenario_art','desktop_picker','release_check','release_verifier'):
         files['platform_app/'+n+'.py']=root/'platform_app'/(n+'.py')
     for name in ('python.exe','python312.dll','python3.dll','vcruntime140.dll','vcruntime140_1.dll','LICENSE.txt'):
         files['python/'+name]=python/name

@@ -293,7 +293,7 @@ static class GameSource {
                     if(shared && google && CloudFolder.Has("GOOGLE_API_KEY"))
                         temp=await CloudFolder.Fetch(uri,false,progress,request.Token);
                     else if(!shared || google){
-                        var handler=new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false,UseDefaultCredentials=false};
+                        var handler=CloudZip.NewHandler(uri);
                         temp=await CloudZip.Fetch(uri,handler,progress,request.Token);
                     }
                 }catch(Exception publicError){
