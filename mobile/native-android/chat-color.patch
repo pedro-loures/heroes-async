@@ -1,0 +1,29 @@
+--- a/mobile/native-android/HeroesSetup.java
++++ b/mobile/native-android/HeroesSetup.java
+@@ -18,6 +18,16 @@
+ public final class HeroesSetup extends Activity {
+     private static final int PICK=41, NAVY=0xff0b1d3c, GOLD=0xffffdc80, CREAM=0xfffff2ce;
+     private static final String[] COLORS={"Red","Blue","Tan","Green","Orange","Purple","Teal","Pink"};
++    // Same seat order and readable dark-background colors as browser and desktop chat.
++    private static final int[] CHAT_COLORS={
++        0xffff9285,0xff86bcff,0xffedc797,0xff88df9a,
++        0xffffaf64,0xffde9aff,0xff5de2d9,0xffffacd1
++    };
++
++    static int chatColor(int seat) {
++        return seat>=0 && seat<CHAT_COLORS.length ? CHAT_COLORS[seat] : GOLD;
++    }
++
+     private final HeroesService api=new HeroesService();
+     private LinearLayout body;
+     private TextView message;
+@@ -862,7 +872,8 @@
+                 for (int i=list.length()-1;i>=0;i--) {
+                     JSONObject m=list.optJSONObject(i);
+                     if (m==null) continue;
+-                    label(m.optString("username")+" · "+color(m.optInt("seat",-1)),15).setTextColor(GOLD);
++                    int seat=m.optInt("seat",-1);
++                    label(m.optString("username")+" · "+color(seat),15).setTextColor(chatColor(seat));
+                     label(m.optString("body"),17);
+                 }
+                 if (list.length()>0 && list.optJSONObject(0)!=null) {
